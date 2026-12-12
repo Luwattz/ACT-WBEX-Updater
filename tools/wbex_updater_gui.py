@@ -18,7 +18,7 @@ import threading
 import time
 import zlib
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, font, messagebox, ttk
 
 try:
     from .wbex_updater_version import VERSION, APP_ID
@@ -40,22 +40,20 @@ ROOT = (Path(sys.executable).resolve().parent if getattr(sys, "frozen", False)
 LIGHT_COLORS = {
     "background": "#f5f5f7", "panel": "#ffffff", "field": "#ffffff",
     "border": "#dedee3", "text": "#1d1d1f", "muted": "#636369",
-    "accent": "#0071e3", "success": "#237a42", "error": "#b4232d",
-    "drop": "#eef6ff", "drop_border": "#78ace0", "drop_text": "#0071e3",
+    "accent": "#0865c8", "error": "#b4232d",
     "button": "#ffffff", "hover": "#f0f0f3", "pressed": "#e7e7eb",
     "disabled": "#ededf0", "disabled_text": "#8b8b91", "selection": "#cce4ff",
-    "primary_hover": "#0077ed", "primary_pressed": "#0062c4", "focus": "#003b77",
+    "primary_hover": "#075bb5", "primary_pressed": "#064c97", "focus": "#003b77",
     "scrollbar": "#ccccd2", "scrollbar_hover": "#aaaab3",
     "toggle": "#e8e8ed", "toggle_selected": "#ffffff",
 }
 DARK_COLORS = {
     "background": "#161618", "panel": "#232326", "field": "#19191c",
     "border": "#3d3d43", "text": "#f5f5f7", "muted": "#b5b5be",
-    "accent": "#0a84ff", "success": "#65d38a", "error": "#ff7b83",
-    "drop": "#172a40", "drop_border": "#375d85", "drop_text": "#7dbbff",
+    "accent": "#0b6bd5", "error": "#ff888f",
     "button": "#303035", "hover": "#3b3b42", "pressed": "#45454d",
     "disabled": "#29292e", "disabled_text": "#898993", "selection": "#184c7e",
-    "primary_hover": "#2693ff", "primary_pressed": "#0071e3", "focus": "#8ac6ff",
+    "primary_hover": "#1371dc", "primary_pressed": "#095ab4", "focus": "#8ac6ff",
     "scrollbar": "#55555f", "scrollbar_hover": "#737380",
     "toggle": "#2a2a2f", "toggle_selected": "#50505b",
 }
@@ -342,8 +340,8 @@ class ThemeSwitch(tk.Canvas):
         self.track = self.create_image(0, 0, anchor="nw")
         self.thumb = self.create_image(self.inset, self.inset, anchor="nw")
         self.labels = {mode: self.create_text(self.inset + self.segment_width * (index + 0.5),
-                                             self.height / 2, text=label, font=("Segoe UI", 9))
-                       for index, (mode, label) in enumerate((("dark", "Dark"), ("light", "Light")))}
+                                             self.height / 2, text=label, font=("Microsoft YaHei UI", 10))
+                       for index, (mode, label) in enumerate((("dark", "深色"), ("light", "浅色")))}
         self.set_palette("light" if variable.get() == "dark" else "dark")
         self.set_palette(variable.get())
         self.assets["_fade"] = tuple(image.copy() for image in self.assets["dark"])
@@ -500,31 +498,22 @@ def configure_theme(window, mode="dark", palette=None, logical_mode=None):
                          border=p(12) + 1, width=p(12) * 2 + 4, height=p(12) * 2 + 4,
                          padding=0, sticky="nswe")
     style.layout("Card.LD.TFrame", [("LD.Card.surface", {"sticky": "nswe"})])
-    style.element_create("LD.Drop.surface", "image", surface(c["drop"], c["drop_border"], 12),
-                         ("active", surface(c["drop"], c["drop_text"], 12)),
+    style.element_create("LD.Drop.surface", "image", surface(c["panel"], c["border"], 12),
+                         ("active", surface(c["panel"], c["focus"], 12)),
                          border=p(12) + 1, width=p(12) * 2 + 4, height=p(12) * 2 + 4,
                          padding=0, sticky="nswe")
     style.layout("Drop.LD.TFrame", [("LD.Drop.surface", {"sticky": "nswe"})])
-    style.configure("Drop.LD.TFrame", background=c["drop"])
+    style.configure("Drop.LD.TFrame", background=c["panel"])
     style.configure("LD.TFrame", background=c["background"])
     style.configure("Card.LD.TFrame", background=c["panel"])
     style.configure("Inner.LD.TFrame", background=c["panel"])
     style.configure("LD.TLabel", background=c["background"], foreground=c["text"],
                     font=("Microsoft YaHei UI", 10))
-    style.configure("Muted.LD.TLabel", foreground=c["muted"], font=("Microsoft YaHei UI", 9))
-    style.configure("Brand.LD.TLabel", foreground=c["muted"], font=("Segoe UI", 10))
-    style.configure("Title.LD.TLabel", font=("Microsoft YaHei UI", 22, "bold"))
-    style.configure("Drop.LD.TLabel", background=c["drop"], foreground=c["drop_text"],
-                    font=("Microsoft YaHei UI", 14, "bold"))
-    style.configure("Icon.Drop.LD.TLabel", font=("Segoe UI", 30))
+    style.configure("Title.LD.TLabel", font=("Microsoft YaHei UI", 17, "bold"))
     style.configure("Card.LD.TLabel", background=c["panel"])
-    style.configure("Caption.Card.LD.TLabel", foreground=c["muted"], font=("Microsoft YaHei UI", 9))
-    style.configure("Heading.Card.LD.TLabel", font=("Microsoft YaHei UI", 11, "bold"))
-    style.configure("Number.Card.LD.TLabel", foreground=c["text"], font=("Microsoft YaHei UI", 10))
-    for state, color in (("Ready", c["text"]), ("Busy", c["accent"]),
-                         ("Success", c["success"]), ("Error", c["error"])):
-        style.configure(state + ".Card.LD.TLabel", foreground=color,
-                        font=("Microsoft YaHei UI", 13, "bold"))
+    style.configure("Heading.Card.LD.TLabel", font=("Microsoft YaHei UI", 12, "bold"))
+    style.configure("Icon.Card.LD.TLabel", foreground=c["muted"], font=("Segoe MDL2 Assets", 12))
+    style.configure("Invalid.Heading.Card.LD.TLabel", foreground=c["error"])
 
     def button(name, fill, hover, pressed, foreground, border, disabled, outside=None):
         element = name + ".surface"
@@ -538,21 +527,22 @@ def configure_theme(window, mode="dark", palette=None, logical_mode=None):
         style.layout(name, [(element, {"sticky": "nswe", "children": [
             ("Button.padding", {"sticky": "nswe", "children": [
                 ("Button.label", {"sticky": "nswe"})]})]})])
-        style.configure(name, foreground=foreground, padding=(p(18), p(8)),
+        style.configure(name, foreground=foreground, padding=(p(16), p(10)),
                         font=("Microsoft YaHei UI", 10), anchor="center")
         style.map(name, foreground=[("disabled", c["disabled_text"])])
 
     button("LD.TButton", c["button"], c["hover"], c["pressed"], c["text"], c["border"], c["disabled"])
     button("Field.LD.TButton", c["button"], c["hover"], c["pressed"], c["text"], c["border"], c["disabled"], outside=c["panel"])
     button("Primary.LD.TButton", c["accent"], c["primary_hover"], c["primary_pressed"], "#ffffff", c["accent"], c["disabled"])
-    button("Quiet.LD.TButton", c["panel"], c["hover"], c["pressed"], c["drop_text"], c["panel"], c["disabled"], outside=c["panel"])
-    style.configure("Quiet.LD.TButton", padding=(p(10), p(4)))
+    button("Quiet.LD.TButton", c["background"], c["hover"], c["pressed"], c["muted"],
+           c["background"], c["disabled"])
+    style.configure("Quiet.LD.TButton", padding=(p(8), p(8)))
     for widget in ("TEntry", "TCombobox"):
         name = "LD." + widget
         style.configure(name, fieldbackground=c["field"], foreground=c["text"],
                         insertcolor=c["text"], bordercolor=c["border"],
                         lightcolor=c["border"], darkcolor=c["border"],
-                        arrowcolor=c["muted"], background=c["field"], padding=(p(10), p(9)))
+                        arrowcolor=c["muted"], arrowsize=p(16), background=c["field"], padding=(p(12), p(8)))
         style.map(name, fieldbackground=[("disabled", c["disabled"])],
                   foreground=[("disabled", c["disabled_text"])],
                   bordercolor=[("focus", c["accent"])],
@@ -636,20 +626,14 @@ def apply_titlebar_theme(window, colors=None):
 def apply_style_colors(style, c):
     """Color-only updates keep fonts, widget sizes and layout stable during fades."""
     for name, color in (("LD.TFrame", c["background"]), ("Card.LD.TFrame", c["panel"]),
-                        ("Inner.LD.TFrame", c["panel"]), ("Drop.LD.TFrame", c["drop"])):
+                        ("Inner.LD.TFrame", c["panel"]), ("Drop.LD.TFrame", c["panel"])):
         style.configure(name, background=color)
     style.configure("LD.TLabel", background=c["background"], foreground=c["text"])
-    style.configure("Muted.LD.TLabel", foreground=c["muted"])
-    style.configure("Brand.LD.TLabel", foreground=c["muted"])
-    style.configure("Drop.LD.TLabel", background=c["drop"], foreground=c["drop_text"])
     style.configure("Card.LD.TLabel", background=c["panel"])
-    style.configure("Caption.Card.LD.TLabel", foreground=c["muted"])
-    style.configure("Number.Card.LD.TLabel", foreground=c["text"])
-    for state, color in (("Ready", c["text"]), ("Busy", c["accent"]),
-                         ("Success", c["success"]), ("Error", c["error"])):
-        style.configure(state + ".Card.LD.TLabel", foreground=color)
+    style.configure("Icon.Card.LD.TLabel", foreground=c["muted"])
+    style.configure("Invalid.Heading.Card.LD.TLabel", foreground=c["error"])
     for name, color in (("LD.TButton", c["text"]), ("Field.LD.TButton", c["text"]),
-                        ("Primary.LD.TButton", "#ffffff"), ("Quiet.LD.TButton", c["drop_text"])):
+                        ("Primary.LD.TButton", "#ffffff"), ("Quiet.LD.TButton", c["muted"])):
         style.configure(name, foreground=color)
         style.map(name, foreground=[("disabled", c["disabled_text"])])
     for widget in ("TEntry", "TCombobox"):
@@ -801,7 +785,7 @@ def explain_failure(raw):
         return ("更新失败，且旧版本未能完整恢复。",
                 "请保留备份，先不要再次更新；保存日志并联系维护人员协助恢复。")
     if "select an existing .wbex package" in text:
-        return ("找不到插件包，或当前路径无法访问。", "请点击“浏览…”重新选择存在的 .wbex 文件。")
+        return ("找不到插件包，或当前路径无法访问。", "请重新选择可访问的 .wbex 文件。")
     if "same guid" in text and "additional extension" in text:
         return ("检测到同一插件的源码开发版，与安装包冲突。",
                 "请在 Ansys 的 Additional Extension Folders 中移除对应开发路径，再重试；无需删除源码。")
@@ -817,7 +801,7 @@ def explain_failure(raw):
     if "preferences changed during staging" in text:
         return ("更新期间 Ansys 配置被其他程序修改。", "请关闭 Ansys 后重试。")
     if any(part in text for part in ("no ansys workbench installation", "ansys installation must contain", "version directory named")):
-        return ("找不到有效的 Ansys 安装目录。", "请浏览选择已安装的版本目录，例如 v241 或 v261。")
+        return ("找不到有效的 Ansys 安装目录。", "请选择已安装的版本目录，例如 v241 或 v261。")
     if "cannot uniquely identify" in text or "act preferences" in text or "preferences file must" in text:
         return ("无法读取或确定 Ansys 的用户配置。", "请保存日志并联系维护人员检查配置文件。")
     if any(part in text for part in ("permissionerror", "permission denied", "access is denied", "winerror 5")):
@@ -856,66 +840,65 @@ class UpdaterApp:
         self.startup_pending = bool(defer_detection)
         adjacent_packages = [] if defer_detection else sorted(self.root.glob("*.wbex"))
         initial_package = package or (adjacent_packages[0] if len(adjacent_packages) == 1 else "")
-        self.package = tk.StringVar(value=str(initial_package))
+        self.package = tk.StringVar(window, value=str(initial_package))
         self.installations = [] if defer_detection else detect_ansys_installations()
         default_installation = select_default_ansys_root(self.installations)
-        self.ansys_root = tk.StringVar(value=str(default_installation) if default_installation else "")
-        self.version_hint = tk.StringVar()
-        self.status = tk.StringVar(value="请选择 WBEX 插件包，然后检查或更新。")
-        self.state_title = tk.StringVar(value="等待操作")
-        self.next_step = tk.StringVar(value="检查不会更改任何文件。")
-        self.package_hint = tk.StringVar()
+        self.ansys_root = tk.StringVar(window, value=str(default_installation) if default_installation else "")
+        self.version_hint = tk.StringVar(window)
+        self.status = tk.StringVar(window)
+        self.state_title = tk.StringVar(window)
+        self.next_step = tk.StringVar(window)
+        self.package_hint = tk.StringVar(window)
 
         self.log_lines = []
         self.last_result = None
         self.failure_raw = ""
         self.failure_context = []
         window.title("ACT · WBEX 插件更新 v" + VERSION)
-        self.theme_mode = tk.StringVar(value="dark")
+        self.theme_mode = tk.StringVar(window, value="dark")
         # Build the alternate styles before the first paint, so a first click
         # never has to generate rounded surfaces during the sliding animation.
         configure_theme(window, "light")
         configure_theme(window, "_fade", DARK_COLORS, "dark")
         self.style = configure_theme(window, self.theme_mode.get())
         self.theme_fade = ThemeFade(window)
-        window.geometry("{}x{}".format(min(px(window, 760), window.winfo_screenwidth() - px(window, 60)),
-                                      min(px(window, 500), window.winfo_screenheight() - px(window, 80))))
-        window.minsize(px(window, 660), px(window, 460))
+        window.geometry("{}x{}".format(min(px(window, 700), window.winfo_screenwidth() - px(window, 60)),
+                                      min(px(window, 384), window.winfo_screenheight() - px(window, 80))))
+        window.minsize(px(window, 560), px(window, 360))
         window.protocol("WM_DELETE_WINDOW", self.close)
         frame = ttk.Frame(window, padding=(24, 20), style="LD.TFrame")
         frame.pack(fill="both", expand=True)
         frame.columnconfigure(0, weight=1)
         frame.rowconfigure(1, weight=1)
+        frame.rowconfigure(2, weight=1)
         header = ttk.Frame(frame, style="LD.TFrame")
-        header.grid(row=0, column=0, sticky="ew", pady=(0, 18))
+        header.grid(row=0, column=0, sticky="ew", pady=(0, 16))
         header.columnconfigure(0, weight=1)
-        ttk.Button(header, text="许可证", command=self.show_licenses, style="LD.TButton").grid(
-            row=0, column=2, sticky="e", padx=(12, 0))
         ttk.Label(header, text="ACT 插件更新", style="Title.LD.TLabel").grid(
             row=0, column=0, sticky="w")
+        ttk.Button(header, text="许可证", command=self.show_licenses, style="Quiet.LD.TButton").grid(
+            row=0, column=1, padx=12)
         self.theme_switch = ThemeSwitch(header, self.theme_mode, self.change_theme, self.motion_enabled)
-        self.theme_switch.grid(row=0, column=1, sticky="e", padx=(12, 0))
+        self.theme_switch.grid(row=0, column=2, sticky="e")
 
-        self.drop_zone = ttk.Frame(frame, padding=(20, 14), style="Drop.LD.TFrame")
-        self.drop_zone.grid(row=1, column=0, sticky="nsew", pady=(0, 16))
-        self.drop_zone.columnconfigure(0, weight=1)
-        self.drop_zone.rowconfigure(0, weight=1)
-        self.drop_zone.rowconfigure(1, weight=1)
-        self.drop_icon = ttk.Label(self.drop_zone, text="+", style="Icon.Drop.LD.TLabel", cursor="hand2")
-        self.drop_icon.grid(row=0, column=0, sticky="s")
-        self.drop_title = ttk.Label(self.drop_zone, text="将 .wbex 文件拖到这里",
-                                    style="Drop.LD.TLabel", cursor="hand2", wraplength=600)
-        self.drop_title.grid(row=1, column=0, sticky="n", pady=(5, 0))
+        self.drop_zone = ttk.Frame(frame, padding=(16, 12), style="Drop.LD.TFrame", cursor="hand2")
+        self.drop_zone.grid(row=1, column=0, sticky="nsew", pady=(0, 12))
+        # Native Segoe MDL2 glyphs for add, document and open folder.
+        self.drop_icon = ttk.Label(self.drop_zone, style="Icon.Card.LD.TLabel")
+        self.drop_title = ttk.Label(self.drop_zone, style="Heading.Card.LD.TLabel", width=1)
+        self.package_entry = self.path_row(
+            self.drop_zone, self.drop_icon, self.drop_title, self.package, "选择文件…", self.choose_package)
         for widget in (self.drop_zone, self.drop_icon, self.drop_title):
             widget.bind("<Button-1>", self.keyboard_choose_package)
-        self.drop_title.bind("<Configure>", self.fit_label)
+        self.title_font = font.Font(window, font=self.style.lookup("Heading.Card.LD.TLabel", "font"))
+        self.drop_title.bind("<Configure>", self._refresh_package_title)
 
-        settings = ttk.Frame(frame, padding=(18, 12), style="Card.LD.TFrame")
-        settings.grid(row=2, column=0, sticky="ew")
-        settings.columnconfigure(1, weight=1)
-        self.package_entry = self.path_row(settings, 0, "插件包", self.package, self.choose_package)
+        settings = ttk.Frame(frame, padding=(16, 12), style="Card.LD.TFrame")
+        settings.grid(row=2, column=0, sticky="nsew")
+        folder = ttk.Label(settings, text="\ued25", style="Icon.Card.LD.TLabel")
+        self.version_title = ttk.Label(settings, textvariable=self.version_hint, style="Heading.Card.LD.TLabel", width=1)
         self.ansys_selector = self.path_row(
-            settings, 1, "Ansys 版本", self.ansys_root, self.choose_ansys,
+            settings, folder, self.version_title, self.ansys_root, "选择目录…", self.choose_ansys,
             choices=[str(path) for path in self.installations])
         self.ansys_root.trace_add("write", self._ansys_path_changed)
         self._ansys_path_changed()
@@ -927,12 +910,12 @@ class UpdaterApp:
                                         style="LD.Horizontal.TProgressbar")
         self.progress.grid(row=0, column=0, sticky="w", padx=(0, 16))
         self.progress.grid_remove()
-        self.check_button = ttk.Button(actions, text="检查（不更改）", command=lambda: self.start(dry_run=True),
+        self.check_button = ttk.Button(actions, text="仅检查", width=-10, command=lambda: self.start(dry_run=True),
                                        style="LD.TButton")
         self.check_button.grid(row=0, column=1)
-        self.update_button = ttk.Button(actions, text="更新并设为默认", command=self.start,
+        self.update_button = ttk.Button(actions, text="更新并设为默认", width=-13, command=self.start,
                                         style="Primary.LD.TButton")
-        self.update_button.grid(row=0, column=2, padx=(10, 0))
+        self.update_button.grid(row=0, column=2, padx=(12, 0))
         self.controls.extend((self.check_button, self.update_button))
 
         self.package.trace_add("write", self._inputs_changed)
@@ -945,7 +928,6 @@ class UpdaterApp:
         window.bind("<Control-d>", lambda event: self.show_details())
         self.append("请选择插件包和目标 Ansys 版本。旧版插件及原配置会自动备份。\n")
         if defer_detection:
-            self.version_hint.set("正在后台检测 Ansys 版本，也可直接浏览选择安装目录。")
             self.window.after(50, self._begin_startup_detection)
         scale_widget_tree(window)
         window.bind("<Map>", self.refresh_file_drop, add="+")
@@ -963,10 +945,10 @@ class UpdaterApp:
                 self.drop_target.refresh()
             else:
                 self.drop_target = WindowsFileDrop(self.window, self.events, lambda: self.busy,
-                                                extra_windows=(self.package_entry, self.drop_zone, self.drop_title, self.drop_icon),
+                                                extra_windows=(self.drop_zone, *self.drop_zone.winfo_children()),
                                                 hover_window=self.drop_zone)
         except (OSError, AttributeError) as error:
-            self.details.append("拖放未能启用，可继续使用浏览按钮：{}".format(error))
+            self.details.append("拖放未能启用：{}".format(error))
 
     def refresh_file_drop(self, event):
         if event.widget is self.window:
@@ -979,28 +961,27 @@ class UpdaterApp:
         self.set_drag_hover(False)
         if payload.get("busy") or self.busy:
             self.append("操作进行中，未更改安装包。请在操作结束后重新拖入。\n")
-            messagebox.showinfo("操作进行中", "本次拖入未更改安装包，请在操作结束后重新拖入。", parent=self.window)
+            messagebox.showinfo("操作进行中", "请在操作结束后重新拖入。", parent=self.window)
             return
         paths = payload.get("paths", [])
         if payload.get("count") != 1 or len(paths) != 1:
             self.set_state("未选择拖入的文件", "Error")
             self.status.set("一次只能拖入一个插件包。")
-            self.next_step.set("请只拖入需要安装的那个 .wbex 文件。")
-            messagebox.showwarning("无法选择插件包", self.status.get() + "\n\n" + self.next_step.get(), parent=self.window)
+            self.next_step.set("请只拖入一个 .wbex 插件包。")
+            messagebox.showwarning("无法选择插件包", self.next_step.get(), parent=self.window)
             return
         path = paths[0]
         if Path(path).suffix.lower() != ".wbex":
             self.set_state("无法使用拖入的文件", "Error")
             self.status.set("拖入的文件不是 .wbex 插件包。")
-            self.next_step.set("请拖入完整的 .wbex 发布包，或点击“浏览…”重新选择。")
-            messagebox.showwarning("无法选择插件包", self.status.get() + "\n\n" + self.next_step.get(), parent=self.window)
+            self.next_step.set("请选择 .wbex 插件包。")
+            messagebox.showwarning("无法选择插件包", self.next_step.get(), parent=self.window)
             return
         self._browse_directories[path] = str(Path(path).parent)
         self.package.set(path)
         self.package_entry.xview_moveto(1)
         self.package_entry.focus_set()
         self.status.set("已选择拖入的插件包：{}".format(Path(path).name))
-        self.next_step.set("点击“检查（不更改）”确认安装条件。")
 
     def _begin_startup_detection(self):
         threading.Thread(target=self._startup_worker, daemon=True).start()
@@ -1023,28 +1004,32 @@ class UpdaterApp:
         self.details.append("[显示] DPI：{}；界面缩放：{:.0%}。".format(
             self.window._ld_dpi, self.window._ld_ui_scale))
 
-    def path_row(self, frame, row, label, variable, browse, choices=None):
-        ttk.Label(frame, text=label, style="Number.Card.LD.TLabel").grid(
-            row=row, column=0, sticky="w", padx=(0, 18), pady=4)
-        entry = (ttk.Entry(frame, textvariable=variable, style="LD.TEntry",
-                           font=("Microsoft YaHei UI", 10)) if choices is None else
-                 ttk.Combobox(frame, textvariable=variable, values=choices, state="normal",
-                              style="LD.TCombobox", font=("Microsoft YaHei UI", 10)))
-        entry.grid(row=row, column=1, sticky="ew", pady=5)
-        button = ttk.Button(frame, text="浏览…", command=browse, style="Field.LD.TButton")
-        button.grid(row=row, column=2, padx=(8, 0), pady=5)
+    def path_row(self, frame, icon, title, variable, action, browse, choices=None):
+        frame.columnconfigure(1, weight=1)
+        frame.rowconfigure(0, weight=1)
+        frame.rowconfigure(3, weight=1)
+        icon.grid(row=1, column=0, sticky="w", padx=(0, 8), pady=(0, 8))
+        title.grid(row=1, column=1, columnspan=2, sticky="ew", pady=(0, 8))
+        options = dict(textvariable=variable, font=("Microsoft YaHei UI", 10), width=1)
+        entry = (ttk.Entry(frame, style="LD.TEntry", **options) if choices is None else
+                 ttk.Combobox(frame, values=choices, style="LD.TCombobox", **options))
+        entry.grid(row=2, column=0, columnspan=2, sticky="nsew")
+        button = ttk.Button(frame, text=action, command=browse, style="Field.LD.TButton")
+        button.grid(row=2, column=2, sticky="ns", padx=(12, 0))
         self.controls.extend((entry, button))
         return entry
 
     def _ansys_path_changed(self, *unused):
-        label = version_label(self.ansys_root.get().strip())
-        if label:
-            self.version_hint.set("目标：{}；可下拉切换或手动选择，仅更新所选版本。".format(label))
+        path = self.ansys_root.get().strip()
+        if path:
+            label = version_label(path) or "Ansys 安装目录"
+        elif self.startup_pending:
+            label = "正在后台检测 Ansys…"
         elif self.installations:
-            self.version_hint.set("已检测到 {} 个版本，优先 v241，缺少时选择最新版本；也可手动输入目录。".format(
-                len(self.installations)))
+            label = "Ansys · 自动选择"
         else:
-            self.version_hint.set("未检测到 Ansys 安装，请浏览选择版本目录；留空时在运行前再次检测。")
+            label = "未检测到 Ansys 安装目录"
+        self.version_hint.set(label)
 
     def initial_directory(self, value):
         # Never stat user-entered paths before opening the dialog: a stale
@@ -1056,10 +1041,24 @@ class UpdaterApp:
             return value
         return str(self.root)
 
-    def fit_label(self, event):
-        width = max(px(self.window, 100), event.width)
-        if int(str(event.widget.cget("wraplength"))) != width:
-            event.widget.configure(wraplength=width)
+    def _refresh_package_title(self, event=None):
+        value = self.package.get().strip()
+        error = self.package_hint.get()
+        title = error or Path(value).name or "拖入 .wbex 插件包"
+        # Elide only the heading. Keep the editable path and file extension intact.
+        width = self.drop_title.winfo_width() - px(self.window, 4)
+        if width > 0 and self.title_font.measure(title) > width:
+            low, high = 0, len(title) // 2
+            while low < high:
+                half = (low + high + 1) // 2
+                if self.title_font.measure(title[:half] + "…" + title[-half:]) <= width:
+                    low = half
+                else:
+                    high = half - 1
+            if low:
+                title = title[:low] + "…" + title[-low:]
+        self.drop_icon.configure(text="\ue7c3" if value else "\ue710")
+        self.drop_title.configure(text=title, style=("Invalid." if error else "") + "Heading.Card.LD.TLabel")
 
     def choose_package(self):
         selected = filedialog.askopenfilename(
@@ -1094,14 +1093,15 @@ class UpdaterApp:
             return
         value = self.package.get().strip()
         invalid = bool(value) and Path(value).suffix.lower() != ".wbex"
-        self.package_hint.set("请选择 .wbex 插件包，不能选择 XML 或 ZIP 文件。" if invalid else "")
+        self.package_hint.set("仅支持 .wbex 插件包" if invalid else "")
+        self._refresh_package_title()
         self.set_state("插件包格式不正确" if invalid else "选择插件包" if not value else "准备检查",
                        "Error" if invalid else "Ready")
-        self.status.set("请拖入 .wbex 文件，或点击“浏览…”选择。" if not value else
+        self.status.set("请选择 .wbex 插件包。" if not value else
                         "请重新选择 .wbex 插件包。" if invalid else
                         "检查不会更改文件，更新前会自动备份旧版插件和设置。" if self.ansys_root.get().strip() else
                         "请选择 Ansys 安装目录，或等待自动检测。")
-        self.next_step.set("点击“检查（不更改）”确认安装条件。" if not invalid else
+        self.next_step.set("仅检查不会更改文件。" if not invalid else
                            "请使用发布时提供的完整安装包。")
 
     def keyboard_check(self, event=None):
@@ -1128,7 +1128,7 @@ class UpdaterApp:
         if self.busy:
             return
         if self.startup_pending and not self.ansys_root.get().strip():
-            self.status.set("版本检测尚未完成；可等待检测或手动选择 Ansys 安装目录。")
+            self.status.set("请等待检测完成或手动选择安装目录。")
             messagebox.showinfo("正在检测 Ansys", self.status.get(), parent=self.window)
             return
         package_text = self.package.get().strip()
@@ -1136,10 +1136,9 @@ class UpdaterApp:
         if not package_text or package.suffix.lower() != ".wbex":
             self.set_state("无法开始", "Error")
             self.status.set("未找到可用的插件包。")
-            self.next_step.set("请点击“浏览…”选择存在的 .wbex 文件。")
-            self.package_hint.set("文件不存在或格式不正确，请重新选择。")
+            self.next_step.set("请选择 .wbex 插件包。")
             self.package_entry.focus_set()
-            messagebox.showerror("无法开始", self.status.get() + "\n\n" + self.next_step.get(), parent=self.window)
+            messagebox.showerror("无法开始", self.next_step.get(), parent=self.window)
             return
         # The worker's engine resolves and validates this path. UI feedback must
         # be painted before any filesystem work, including exists/resolve.
@@ -1149,6 +1148,7 @@ class UpdaterApp:
             options["ansys_root"] = ansys
 
         self.busy = True
+        self.drop_zone.configure(cursor="arrow")
         self.set_drag_hover(False)
         self.failure_message = ""
         self.failure_advice = ""
@@ -1196,11 +1196,9 @@ class UpdaterApp:
         self.progress.stop()
         self.status.set("等待确认是否强制关闭 Ansys 进程。")
         confirmed = messagebox.askyesno(
-            "强制关闭 Ansys 并继续更新？",
-            "以下进程仍在运行：\n\n" + "\n".join(names) +
-            "\n\n强制关闭可能导致未保存的工作或计算结果丢失。\n"
-            "选择“是”：强制关闭列出的进程，并继续更新 .wbex。\n"
-            "选择“否”：取消本次更新，请保存工作并手动关闭后重试。",
+            "Ansys 仍在运行",
+            "强制关闭以下进程并继续更新？\n\n" + "\n".join(names) +
+            "\n\n未保存的工作或计算结果可能丢失。如需保存，请选“否”取消更新。",
             default=messagebox.NO, icon=messagebox.WARNING, parent=self.window)
         if not confirmed:
             self.finish(2)
@@ -1249,8 +1247,8 @@ class UpdaterApp:
                 if not self.busy:
                     self.set_state("未能读取拖入的文件", "Error")
                     self.status.set("请重新拖入一个 .wbex 文件。")
-                    self.next_step.set("也可以点击“浏览…”选择插件包。")
-                    messagebox.showerror("文件拖放失败", self.status.get() + "\n\n" + self.next_step.get(), parent=self.window)
+                    self.next_step.set("请重新选择 .wbex 插件包。")
+                    messagebox.showerror("文件拖放失败", self.status.get(), parent=self.window)
             elif event == "line":
                 self.details.append(str(value).rstrip())
                 self.show_progress(str(value).strip())
@@ -1336,7 +1334,7 @@ class UpdaterApp:
             return
         dialog = tk.Toplevel(self.window)
         self.details_window = dialog
-        dialog.title("技术详情（可保存日志发给维护人员）")
+        dialog.title("技术详情")
         dialog.geometry("{}x{}".format(px(self.window, 850), px(self.window, 550)))
         dialog.configure(background=self.window._ld_palette["background"])
         container, text = text_view(dialog, ("Consolas", 10))
@@ -1344,8 +1342,10 @@ class UpdaterApp:
         container.pack(fill="both", expand=True, padx=16, pady=16)
         dialog.transient(self.window)
         dialog.bind("<Escape>", lambda event: dialog.destroy())
-        ttk.Button(dialog, text="关闭", command=dialog.destroy, style="LD.TButton").pack(
-            anchor="e", padx=16, pady=(0, 12))
+        actions = ttk.Frame(dialog, style="LD.TFrame")
+        actions.pack(fill="x", padx=16, pady=(0, 12))
+        ttk.Button(actions, text="保存日志…", command=lambda: self.save_log(dialog), style="LD.TButton").pack(side="left")
+        ttk.Button(actions, text="关闭", command=dialog.destroy, style="LD.TButton").pack(side="right")
         self._details_count = -1
         scale_widget_tree(dialog)
         self.refresh_details()
@@ -1368,11 +1368,12 @@ class UpdaterApp:
 
     def finish(self, returncode):
         self.busy = False
+        self.drop_zone.configure(cursor="hand2")
         self.progress.stop()
         self.progress.grid_remove()
         for control in self.controls:
             control.configure(state="normal")
-        self.check_button.configure(text="检查（不更改）")
+        self.check_button.configure(text="仅检查")
         self.update_button.configure(text="更新并设为默认")
         if returncode == 2:
             self.set_state("更新已取消", "Ready")
@@ -1382,18 +1383,17 @@ class UpdaterApp:
         elif returncode == 0:
             if self.dry_run:
                 self.set_state("检查成功", "Success")
-                self.status.set("插件包和安装条件检查通过，本次未更改任何文件。")
-                self.next_step.set("点击“更新并设为默认”完成安装。")
+                self.status.set("安装条件符合要求，本次未更改任何文件。")
                 self.append("【检查成功】插件包及安装条件检查通过。本次未更改任何文件或配置。\n"
                             "下一步：关闭 Workbench、Mechanical 和 SpaceClaim 后，点击“更新并设为默认”。\n")
             else:
                 self.set_state("更新成功", "Success")
                 self.status.set("新插件已安装，并已设为默认加载。")
-                self.next_step.set("现在可以启动 Ansys，使用新版本插件。")
                 self.append("【更新成功】新插件已安装，并已设为默认加载。\n下一步：启动 Ansys 使用新版本插件。\n")
-            message = self.status.get() + "\n\n" + self.next_step.get()
+            self.next_step.set("")
+            message = self.status.get()
             if not self.dry_run and (self.last_result or {}).get("backup"):
-                message += "\n\n旧版本及配置备份位置：\n" + self.last_result["backup"]
+                message += "\n\n备份位置：\n" + self.last_result["backup"]
             messagebox.showinfo("检查成功" if self.dry_run else "更新成功", message, parent=self.window)
         else:
             action = "检查" if self.dry_run else "更新"
@@ -1406,9 +1406,9 @@ class UpdaterApp:
             messagebox.showerror("%s失败" % action, message,
                                  detail=self.failure_raw or None, parent=self.window)
 
-    def save_log(self):
+    def save_log(self, parent=None):
         selected = filedialog.asksaveasfilename(
-            parent=self.window,
+            parent=parent or self.window,
             title="保存更新日志",
             initialfile="wbex-update-%s.log" % datetime.now().strftime("%Y%m%d-%H%M%S"),
             defaultextension=".log",
@@ -1420,7 +1420,7 @@ class UpdaterApp:
             Path(selected).write_text(self.log_text +
                                       "\n\n--- 技术详情 ---\n" + "\n".join(self.details), encoding="utf-8")
         except OSError as exc:
-            messagebox.showerror("日志保存失败", str(exc), parent=self.window)
+            messagebox.showerror("日志保存失败", str(exc), parent=parent or self.window)
 
     def close(self):
         if self.busy:

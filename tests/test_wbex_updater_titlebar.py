@@ -13,6 +13,10 @@ from tools import wbex_updater_gui as gui
 
 @unittest.skipUnless(sys.platform == "win32", "Windows native title bar")
 class NativeTitlebarTests(unittest.TestCase):
+    def tearDown(self):
+        for timer in self.window.tk.call("after", "info"):
+            self.window.tk.call("after", "cancel", timer)
+
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)

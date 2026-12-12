@@ -217,6 +217,13 @@ class UpdaterWorkerTests(unittest.TestCase):
 
 @unittest.skipIf(gui is None, "Tkinter is not installed")
 class StandaloneUpdaterGuiTests(unittest.TestCase):
+    @staticmethod
+    def destroy_window(window):
+        # Tk shares an event queue across the test's successive interpreters.
+        for timer in window.tk.call("after", "info"):
+            window.tk.call("after", "cancel", timer)
+        window.destroy()
+
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -228,7 +235,7 @@ class StandaloneUpdaterGuiTests(unittest.TestCase):
             self.window.withdraw()
         except tk.TclError as error:
             self.skipTest("Tk cannot initialize: " + str(error))
-        self.addCleanup(self.window.destroy)
+        self.addCleanup(self.destroy_window, self.window)
         detection = patch.object(gui, "detect_ansys_installations", return_value=[])
         detection.start()
         self.addCleanup(detection.stop)
@@ -450,8 +457,8 @@ class StandaloneUpdaterGuiTests(unittest.TestCase):
             window_app.start()
         self.error_dialog.assert_called_once()
         self.assertIn("未找到", window_app.status.get())
-        self.assertIn("浏览", window_app.next_step.get())
-        self.assertIn("文件不存在", window_app.package_hint.get())
+        self.assertIn(".wbex", self.error_dialog.call_args.args[1])
+        self.assertEqual("仅支持 .wbex 插件包", window_app.drop_title["text"])
         update.assert_not_called()
         thread.assert_not_called()
         self.assertFalse(window_app.busy)
@@ -464,8 +471,10 @@ class StandaloneUpdaterGuiTests(unittest.TestCase):
         self.assertEqual(str(older), window_app.ansys_root.get())
         self.assertEqual((str(newest), str(older)), window_app.ansys_selector.cget("values"))
         self.assertIn("2024 R1 (v241)", window_app.version_hint.get())
+        self.assertEqual("Ansys 2024 R1 (v241)", window_app.version_title["text"])
         window_app.ansys_root.set(str(newest))
         self.assertIn("2026 R1 (v261)", window_app.version_hint.get())
+        self.assertEqual("Ansys 2026 R1 (v261)", window_app.version_title["text"])
         custom = self.root / "custom-installation/v262"
         window_app.ansys_root.set(str(custom))
         self.assertIn("2026 R2 (v262)", window_app.version_hint.get())
@@ -655,7 +664,11 @@ class StandaloneUpdaterGuiTests(unittest.TestCase):
 
         visible_labels = list(labels(self.window))
         text = [str(label.cget("text")) for label in visible_labels]
-        self.assertIn("将 .wbex 文件拖到这里", text)
+        self.assertIn(self.package.name, text)
+        self.assertFalse(any("拖入" in label for label in text))
+        window_app.package.set("")
+        self.assertEqual("拖入 .wbex 插件包", window_app.drop_title["text"])
+        self.assertEqual("仅检查", window_app.check_button["text"])
         for removed in ("运行记录", "准备检查", "保存日志…", "技术详情"):
             self.assertNotIn(removed, text)
         self.assertFalse(hasattr(window_app, "log"))
@@ -663,12 +676,28 @@ class StandaloneUpdaterGuiTests(unittest.TestCase):
         self.assertFalse(any("Muted" in str(label.cget("style")) or "Caption" in str(label.cget("style"))
                              for label in visible_labels))
 
+    def test_long_file_heading_keeps_both_ends_and_does_not_shorten_the_path(self):
+        app = gui.UpdaterApp(self.window, root=self.root)
+        path = self.root / ("示例插件" * 24 + "-2.5.WBEX")
+        width = gui.px(self.window, 320)
+        with patch.object(app.drop_title, "winfo_width", return_value=width):
+            app.package.set(str(path))
+        heading = app.drop_title["text"]
+        self.assertIn("…", heading)
+        self.assertTrue(heading.startswith("示例") and heading.endswith("-2.5.WBEX"))
+        self.assertLessEqual(app.title_font.measure(heading), width)
+        self.assertEqual(str(path), app.package_entry.get())
+        with patch.object(app.drop_title, "winfo_width", return_value=app.title_font.measure(path.name) + 20):
+            app._refresh_package_title()
+        self.assertEqual(path.name, app.drop_title["text"])
+
     def test_check_success_is_reported_in_popup_without_changing_package(self):
         window_app = gui.UpdaterApp(self.window, root=self.root)
         window_app.dry_run = True
         window_app.finish(0)
         self.assertEqual("检查成功", self.info_dialog.call_args.args[0])
         self.assertIn("本次未更改", self.info_dialog.call_args.args[1])
+        self.assertNotIn("点击", self.info_dialog.call_args.args[1])
         self.assertEqual(str(self.package), window_app.package.get())
 
     def test_saved_log_contains_user_summary_and_original_error(self):
@@ -676,8 +705,14 @@ class StandaloneUpdaterGuiTests(unittest.TestCase):
         window_app.events.put(("error", "UpdateError: unknown original diagnostic"))
         window_app.drain_events()
         destination = self.root / "saved.log"
-        with patch.object(gui.filedialog, "asksaveasfilename", return_value=str(destination)):
-            window_app.save_log()
+        window_app.show_details()
+        dialog = window_app.details_window
+        self.assertEqual("技术详情", dialog.title())
+        save = next(widget for frame in dialog.winfo_children() for widget in frame.winfo_children()
+                    if isinstance(widget, gui.ttk.Button) and widget["text"] == "保存日志…")
+        with patch.object(gui.filedialog, "asksaveasfilename", return_value=str(destination)) as choose:
+            save.invoke()
+        self.assertIs(dialog, choose.call_args.kwargs["parent"])
         saved = destination.read_text(encoding="utf-8")
         self.assertIn("更新失败", saved)
         self.assertIn("unknown original diagnostic", saved)
@@ -689,9 +724,12 @@ class StandaloneUpdaterGuiTests(unittest.TestCase):
         with patch.object(Path, "is_file", side_effect=AssertionError("typing must not probe disks")):
             window_app.package.set("new-package.xml")
         self.assertNotIn("成功", window_app.state_title.get())
-        self.assertIn("不能选择 XML", window_app.package_hint.get())
+        self.assertIn(".wbex", window_app.package_hint.get())
+        self.assertIn("Invalid", window_app.drop_title["style"])
         window_app.package.set(str(self.package))
         self.assertEqual("", window_app.package_hint.get())
+        self.assertEqual(self.package.name, window_app.drop_title["text"])
+        self.assertNotIn("Invalid", window_app.drop_title["style"])
         window_app.finish(0)
         window_app.ansys_root.set("custom/v261")
         self.assertEqual("准备检查", window_app.state_title.get())
@@ -743,13 +781,16 @@ class StandaloneUpdaterGuiTests(unittest.TestCase):
                     window._ld_dpi = 96 * factor
                     window.tk.call("tk", "scaling", 96 * factor / 72)
                     ui = gui.UpdaterApp(window, root=self.root)
-                    self.assertEqual((round(660 * factor), round(460 * factor)), window.minsize())
+                    self.assertEqual((round(560 * factor), round(360 * factor)), window.minsize())
+                    window.update_idletasks()
+                    self.assertLessEqual(window.winfo_reqwidth(), window.minsize()[0])
+                    self.assertLessEqual(window.winfo_reqheight(), window.minsize()[1])
                     padding = tuple(map(str, window.winfo_children()[0].cget("padding")))
                     self.assertEqual(round(24 * factor), int(padding[0]))
                     gui.scale_widget_tree(window)
                     self.assertEqual(padding, tuple(map(str, window.winfo_children()[0].cget("padding"))))
                 finally:
-                    window.destroy()
+                    self.destroy_window(window)
 
     def test_source_entry_enables_dpi_before_tk_creation(self):
         import ctypes
@@ -791,6 +832,7 @@ class StandaloneUpdaterGuiTests(unittest.TestCase):
             window_app.events.put(("drop", {"count": 1, "paths": [dropped], "busy": False}))
             window_app.drain_events()
         self.assertEqual(dropped, window_app.package.get())
+        self.assertEqual(Path(dropped).name, window_app.drop_title["text"])
         self.assertIn("已选择拖入", window_app.status.get())
         self.assertFalse(window_app.busy)
         install.assert_not_called()

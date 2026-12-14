@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.2.3 — 2026-12-14
+
+- Combine file selection and drag-and-drop in a compact window. Show the
+  selected WBEX filename and Ansys version above their editable paths.
+- Clarify check and update actions, localize the theme switch and simplify
+  dialogs while retaining process warnings and recovery information.
+- Add a save-log button to the technical details window.
+
 ## v1.2.2 — 2026-11-03
 
 - Apply the current theme background when opening the license viewer, removing

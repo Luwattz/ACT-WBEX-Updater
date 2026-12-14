@@ -1,4 +1,4 @@
-# ACT WBEX Updater v1.2.2
+# ACT WBEX Updater v1.2.3
 
 Intelligent Efficiency Team · Copyright (c) 2026 Intelligent Efficiency Team
 

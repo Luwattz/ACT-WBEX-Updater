@@ -1,0 +1,4 @@
+interface:
+  display_name: "WBEX 桌面界面"
+  short_description: "按设计规范修改 Windows 更新器，实测窗口、缩放与双主题并修复问题"
+  default_prompt: "使用 $wbex-desktop-ui 修改更新器界面，渲染并复查全部窗口状态。"

@@ -21,12 +21,14 @@ import tkinter as tk
 from tkinter import filedialog, font, messagebox, ttk
 
 try:
+    from .wbex_design import DARK_COLORS, LIGHT_COLORS, PALETTES, FONT, GRID, RADIUS, SIZE, SPACE, WINDOW
     from .wbex_updater_version import VERSION, APP_ID
     from .wbex_updater_drop import WindowsFileDrop
     from .wbex_updater_icon import WindowsWindowIcons
     from .wbex_updater_runtime import BuildError, discover_ansys_roots, select_default_ansys_root
     from .update_wbex import update, AnsysProcessesRunning, close_ansys_processes
 except ImportError:
+    from wbex_design import DARK_COLORS, LIGHT_COLORS, PALETTES, FONT, GRID, RADIUS, SIZE, SPACE, WINDOW
     from wbex_updater_version import VERSION, APP_ID
     from wbex_updater_drop import WindowsFileDrop
     from wbex_updater_icon import WindowsWindowIcons
@@ -37,27 +39,6 @@ except ImportError:
 ROOT = (Path(sys.executable).resolve().parent if getattr(sys, "frozen", False)
         else Path(__file__).resolve().parents[1])
 
-LIGHT_COLORS = {
-    "background": "#f5f5f7", "panel": "#ffffff", "field": "#ffffff",
-    "border": "#dedee3", "text": "#1d1d1f", "muted": "#636369",
-    "accent": "#0865c8", "error": "#b4232d",
-    "button": "#ffffff", "hover": "#f0f0f3", "pressed": "#e7e7eb",
-    "disabled": "#ededf0", "disabled_text": "#8b8b91", "selection": "#cce4ff",
-    "primary_hover": "#075bb5", "primary_pressed": "#064c97", "focus": "#003b77",
-    "scrollbar": "#ccccd2", "scrollbar_hover": "#aaaab3",
-    "toggle": "#e8e8ed", "toggle_selected": "#ffffff",
-}
-DARK_COLORS = {
-    "background": "#161618", "panel": "#232326", "field": "#19191c",
-    "border": "#3d3d43", "text": "#f5f5f7", "muted": "#b5b5be",
-    "accent": "#0b6bd5", "error": "#ff888f",
-    "button": "#303035", "hover": "#3b3b42", "pressed": "#45454d",
-    "disabled": "#29292e", "disabled_text": "#898993", "selection": "#184c7e",
-    "primary_hover": "#1371dc", "primary_pressed": "#095ab4", "focus": "#8ac6ff",
-    "scrollbar": "#55555f", "scrollbar_hover": "#737380",
-    "toggle": "#2a2a2f", "toggle_selected": "#50505b",
-}
-PALETTES = {"dark": DARK_COLORS, "light": LIGHT_COLORS}
 COLORS = DARK_COLORS
 ROUNDING_SAMPLES = 8
 
@@ -121,6 +102,13 @@ def initialize_scale(window):
 
 def px(window, value):
     return round(value * getattr(window._root(), "_ld_ui_scale", 1.0))
+
+
+def window_size(window, kind):
+    screen = (window.winfo_screenwidth(), window.winfo_screenheight())
+    size = (min(px(window, n), available - px(window, margin))
+            for n, available, margin in zip(WINDOW[kind], screen, WINDOW["screen_margin"]))
+    return "{}x{}".format(*size)
 
 
 def scale_widget_tree(window):
@@ -213,7 +201,7 @@ def rounded_pixels(fill, outline, radius, outside):
     return " ".join(rows)
 
 
-def rounded_surface(window, fill, outline, radius=10, outside=None, center_size=2):
+def rounded_surface(window, fill, outline, radius=RADIUS["button"], outside=None, center_size=2):
     """Antialiased nine-slice surface; no external images or imaging runtime."""
     size = radius * 2 + 4
     corners = tk.PhotoImage(master=window, width=size, height=size)
@@ -324,7 +312,7 @@ class ThemeSwitch(tk.Canvas):
 
     def __init__(self, parent, variable, command, motion_enabled):
         p = lambda value: px(parent, value)
-        self.width, self.height, self.inset = p(132), p(34), p(3)
+        self.width, self.height, self.inset = map(p, SIZE["switch"])
         self.segment_width = (self.width - 2 * self.inset) / 2
         super().__init__(parent, width=self.width, height=self.height, highlightthickness=0,
                          borderwidth=0, takefocus=True, cursor="hand2")
@@ -340,12 +328,12 @@ class ThemeSwitch(tk.Canvas):
         self.track = self.create_image(0, 0, anchor="nw")
         self.thumb = self.create_image(self.inset, self.inset, anchor="nw")
         self.labels = {mode: self.create_text(self.inset + self.segment_width * (index + 0.5),
-                                             self.height / 2, text=label, font=("Microsoft YaHei UI", 10))
+                                             self.height / 2, text=label, font=FONT["body"])
                        for index, (mode, label) in enumerate((("dark", "深色"), ("light", "浅色")))}
         self.set_palette("light" if variable.get() == "dark" else "dark")
         self.set_palette(variable.get())
         self.assets["_fade"] = tuple(image.copy() for image in self.assets["dark"])
-        for image, radius, transparent in zip(self.assets["_fade"], (p(11), p(11), p(8)), (False, False, True)):
+        for image, radius, transparent in zip(self.assets["_fade"], (p(RADIUS["track"]), p(RADIUS["track"]), p(RADIUS["thumb"])), (False, False, True)):
             indexed_surface_geometry(image.width(), image.height(), radius, transparent)
         self.trace_id = variable.trace_add("write", self._value_changed)
         self.bind("<ButtonPress-1>", self._press)
@@ -365,10 +353,10 @@ class ThemeSwitch(tk.Canvas):
         c, p = self.palette, lambda value: px(self, value)
         if mode not in self.assets:
             self.assets[mode] = (
-                rounded_bitmap(self, self.width, self.height, c["toggle"], c["border"], p(11), c["background"]),
-                rounded_bitmap(self, self.width, self.height, c["toggle"], c["accent"], p(11), c["background"]),
+                rounded_bitmap(self, self.width, self.height, c["toggle"], c["border"], p(RADIUS["track"]), c["background"]),
+                rounded_bitmap(self, self.width, self.height, c["toggle"], c["focus"], p(RADIUS["track"]), c["background"]),
                 rounded_bitmap(self, round(self.segment_width), self.height - 2 * self.inset,
-                               c["toggle_selected"], c["toggle_selected"], p(8), c["toggle"],
+                               c["toggle_selected"], c["control_edge"], p(RADIUS["thumb"]), c["toggle"],
                                transparent_corners=True),
             )
         self.mode = mode
@@ -386,9 +374,9 @@ class ThemeSwitch(tk.Canvas):
     def set_blended_palette(self, colors):
         self.palette, self.mode = colors, "_fade"
         normal, focused, thumb = self.assets["_fade"]
-        paint_surface(normal, px(self, 11), colors["toggle"], colors["border"], colors["background"])
-        paint_surface(focused, px(self, 11), colors["toggle"], colors["accent"], colors["background"])
-        paint_surface(thumb, px(self, 8), colors["toggle_selected"], colors["toggle_selected"], colors["toggle"], True)
+        paint_surface(normal, px(self, RADIUS["track"]), colors["toggle"], colors["border"], colors["background"])
+        paint_surface(focused, px(self, RADIUS["track"]), colors["toggle"], colors["focus"], colors["background"])
+        paint_surface(thumb, px(self, RADIUS["thumb"]), colors["toggle_selected"], colors["control_edge"], colors["toggle"], True)
         self.configure(background=colors["background"])
         self.itemconfigure(self.thumb, image=thumb)
         self._draw_state()
@@ -488,19 +476,20 @@ def configure_theme(window, mode="dark", palette=None, logical_mode=None):
         window._ld_surface_specs = {}
         window.bind_all("<Map>", refresh_titlebar_theme, add="+")
 
-    def surface(fill, outline, radius=10, outside=None):
+    def surface(fill, outline, radius=RADIUS["button"], outside=None):
         image = rounded_surface(window, fill, outline, p(radius), outside or c["background"], center_size=128)
         window._ld_theme_images.append(image)
         window._ld_surface_specs.setdefault(mode, []).append((image, fill, outline, p(radius), outside or c["background"]))
         return image
 
-    style.element_create("LD.Card.surface", "image", surface(c["panel"], c["border"], 12),
-                         border=p(12) + 1, width=p(12) * 2 + 4, height=p(12) * 2 + 4,
+    card_radius = p(RADIUS["card"])
+    style.element_create("LD.Card.surface", "image", surface(c["panel"], c["border"], RADIUS["card"]),
+                         border=card_radius + 1, width=card_radius * 2 + 4, height=card_radius * 2 + 4,
                          padding=0, sticky="nswe")
     style.layout("Card.LD.TFrame", [("LD.Card.surface", {"sticky": "nswe"})])
-    style.element_create("LD.Drop.surface", "image", surface(c["panel"], c["border"], 12),
-                         ("active", surface(c["panel"], c["focus"], 12)),
-                         border=p(12) + 1, width=p(12) * 2 + 4, height=p(12) * 2 + 4,
+    style.element_create("LD.Drop.surface", "image", surface(c["panel"], c["border"], RADIUS["card"]),
+                         ("active", surface(c["panel"], c["focus"], RADIUS["card"])),
+                         border=card_radius + 1, width=card_radius * 2 + 4, height=card_radius * 2 + 4,
                          padding=0, sticky="nswe")
     style.layout("Drop.LD.TFrame", [("LD.Drop.surface", {"sticky": "nswe"})])
     style.configure("Drop.LD.TFrame", background=c["panel"])
@@ -508,52 +497,54 @@ def configure_theme(window, mode="dark", palette=None, logical_mode=None):
     style.configure("Card.LD.TFrame", background=c["panel"])
     style.configure("Inner.LD.TFrame", background=c["panel"])
     style.configure("LD.TLabel", background=c["background"], foreground=c["text"],
-                    font=("Microsoft YaHei UI", 10))
-    style.configure("Title.LD.TLabel", font=("Microsoft YaHei UI", 17, "bold"))
+                    font=FONT["body"])
+    style.configure("Title.LD.TLabel", font=FONT["title"])
     style.configure("Card.LD.TLabel", background=c["panel"])
-    style.configure("Heading.Card.LD.TLabel", font=("Microsoft YaHei UI", 12, "bold"))
-    style.configure("Icon.Card.LD.TLabel", foreground=c["muted"], font=("Segoe MDL2 Assets", 12))
+    style.configure("Heading.Card.LD.TLabel", font=FONT["heading"])
+    style.configure("Icon.Card.LD.TLabel", foreground=c["muted"], font=FONT["icon"])
     style.configure("Invalid.Heading.Card.LD.TLabel", foreground=c["error"])
 
     def button(name, fill, hover, pressed, foreground, border, disabled, outside=None):
         element = name + ".surface"
-        focus_border = c["focus"] if fill == c["accent"] else c["accent"]
+        radius = p(RADIUS["button"])
+        focus_border = c["focus"]
         style.element_create(element, "image", surface(fill, border, outside=outside),
                              ("disabled", surface(disabled, disabled, outside=outside)),
                              ("pressed", surface(pressed, border, outside=outside)),
                              ("active", surface(hover, border, outside=outside)),
-                             ("focus", surface(fill, focus_border, outside=outside)), border=p(10) + 1,
-                             width=p(10) * 2 + 4, height=p(10) * 2 + 4, padding=0, sticky="nswe")
+                             ("focus", surface(fill, focus_border, outside=outside)), border=radius + 1,
+                             width=radius * 2 + 4, height=radius * 2 + 4, padding=0, sticky="nswe")
         style.layout(name, [(element, {"sticky": "nswe", "children": [
             ("Button.padding", {"sticky": "nswe", "children": [
                 ("Button.label", {"sticky": "nswe"})]})]})])
-        style.configure(name, foreground=foreground, padding=(p(16), p(10)),
-                        font=("Microsoft YaHei UI", 10), anchor="center")
+        style.configure(name, foreground=foreground, padding=tuple(map(p, SIZE["button"])),
+                        font=FONT["body"], anchor="center")
         style.map(name, foreground=[("disabled", c["disabled_text"])])
 
-    button("LD.TButton", c["button"], c["hover"], c["pressed"], c["text"], c["border"], c["disabled"])
-    button("Field.LD.TButton", c["button"], c["hover"], c["pressed"], c["text"], c["border"], c["disabled"], outside=c["panel"])
-    button("Primary.LD.TButton", c["accent"], c["primary_hover"], c["primary_pressed"], "#ffffff", c["accent"], c["disabled"])
+    button("LD.TButton", c["button"], c["hover"], c["pressed"], c["text"], c["control_edge"], c["disabled"])
+    button("Field.LD.TButton", c["button"], c["hover"], c["pressed"], c["text"], c["control_edge"], c["disabled"], outside=c["panel"])
+    button("Primary.LD.TButton", c["accent"], c["primary_hover"], c["primary_pressed"], c["on_accent"], c["accent"], c["disabled"])
     button("Quiet.LD.TButton", c["background"], c["hover"], c["pressed"], c["muted"],
            c["background"], c["disabled"])
-    style.configure("Quiet.LD.TButton", padding=(p(8), p(8)))
+    style.configure("Quiet.LD.TButton", padding=tuple(map(p, SIZE["quiet"])))
     for widget in ("TEntry", "TCombobox"):
         name = "LD." + widget
         style.configure(name, fieldbackground=c["field"], foreground=c["text"],
-                        insertcolor=c["text"], bordercolor=c["border"],
-                        lightcolor=c["border"], darkcolor=c["border"],
-                        arrowcolor=c["muted"], arrowsize=p(16), background=c["field"], padding=(p(12), p(8)))
+                        insertcolor=c["text"], bordercolor=c["control_edge"],
+                        lightcolor=c["field"], darkcolor=c["field"],
+                        arrowcolor=c["muted"], arrowsize=p(SIZE["arrow"]), background=c["field"],
+                        padding=tuple(map(p, SIZE["field"])))
         style.map(name, fieldbackground=[("disabled", c["disabled"])],
                   foreground=[("disabled", c["disabled_text"])],
-                  bordercolor=[("focus", c["accent"])],
+                  bordercolor=[("focus", c["focus"])],
                   selectbackground=[("!disabled", c["selection"])],
                   selectforeground=[("!disabled", c["text"])])
     style.configure("LD.Horizontal.TProgressbar", background=c["accent"],
                     troughcolor=c["disabled"], bordercolor=c["disabled"],
-                    lightcolor=c["accent"], darkcolor=c["accent"], thickness=p(4))
+                    lightcolor=c["accent"], darkcolor=c["accent"], thickness=p(SIZE["thickness"]))
     style.configure("LD.Vertical.TScrollbar", background=c["scrollbar"], troughcolor=c["field"],
                     bordercolor=c["field"], arrowcolor=c["muted"],
-                    lightcolor=c["scrollbar"], darkcolor=c["scrollbar"], arrowsize=p(10))
+                    lightcolor=c["scrollbar"], darkcolor=c["scrollbar"], arrowsize=p(SIZE["scroll_arrow"]))
     style.map("LD.Vertical.TScrollbar", background=[("active", c["scrollbar_hover"])])
     window._ld_theme_style = style
     apply_theme_widgets(window, c)
@@ -633,16 +624,16 @@ def apply_style_colors(style, c):
     style.configure("Icon.Card.LD.TLabel", foreground=c["muted"])
     style.configure("Invalid.Heading.Card.LD.TLabel", foreground=c["error"])
     for name, color in (("LD.TButton", c["text"]), ("Field.LD.TButton", c["text"]),
-                        ("Primary.LD.TButton", "#ffffff"), ("Quiet.LD.TButton", c["muted"])):
+                        ("Primary.LD.TButton", c["on_accent"]), ("Quiet.LD.TButton", c["muted"])):
         style.configure(name, foreground=color)
         style.map(name, foreground=[("disabled", c["disabled_text"])])
     for widget in ("TEntry", "TCombobox"):
         name = "LD." + widget
         style.configure(name, fieldbackground=c["field"], foreground=c["text"],
-                        insertcolor=c["text"], bordercolor=c["border"], lightcolor=c["border"],
-                        darkcolor=c["border"], arrowcolor=c["muted"], background=c["field"])
+                        insertcolor=c["text"], bordercolor=c["control_edge"], lightcolor=c["field"],
+                        darkcolor=c["field"], arrowcolor=c["muted"], background=c["field"])
         style.map(name, fieldbackground=[("disabled", c["disabled"])],
-                  foreground=[("disabled", c["disabled_text"])], bordercolor=[("focus", c["accent"])],
+                  foreground=[("disabled", c["disabled_text"])], bordercolor=[("focus", c["focus"])],
                   selectbackground=[("!disabled", c["selection"])], selectforeground=[("!disabled", c["text"])])
     style.configure("LD.Horizontal.TProgressbar", background=c["accent"], troughcolor=c["disabled"],
                     bordercolor=c["disabled"], lightcolor=c["accent"], darkcolor=c["accent"])
@@ -657,7 +648,7 @@ def apply_theme_widgets(window, c, intermediate=False):
     window.option_add("*TCombobox*Listbox.foreground", c["text"])
     window.option_add("*TCombobox*Listbox.selectBackground", c["selection"])
     window.option_add("*TCombobox*Listbox.selectForeground", c["text"])
-    window.option_add("*TCombobox*Listbox.font", ("Microsoft YaHei UI", 10))
+    window.option_add("*TCombobox*Listbox.font", FONT["body"])
     def visit(widget):
         if isinstance(widget, (tk.Tk, tk.Toplevel)):
             widget.configure(background=c["background"])
@@ -755,7 +746,8 @@ def text_view(parent, font, height=10):
                    background=c["field"], foreground=c["text"],
                    insertbackground=c["text"], selectbackground=c["selection"],
                    selectforeground=c["text"], relief="flat", borderwidth=0,
-                   highlightthickness=0, padx=14, pady=12, spacing1=3, spacing3=5)
+                   highlightthickness=0, padx=SPACE["group"], pady=SPACE["row"],
+                   spacing1=SPACE["unit"], spacing3=SPACE["unit"])
     bar = ttk.Scrollbar(container, orient="vertical", style="LD.Vertical.TScrollbar", command=text.yview)
     text.configure(yscrollcommand=bar.set)
     text.grid(row=0, column=0, sticky="nsew")
@@ -862,27 +854,25 @@ class UpdaterApp:
         configure_theme(window, "_fade", DARK_COLORS, "dark")
         self.style = configure_theme(window, self.theme_mode.get())
         self.theme_fade = ThemeFade(window)
-        window.geometry("{}x{}".format(min(px(window, 700), window.winfo_screenwidth() - px(window, 60)),
-                                      min(px(window, 384), window.winfo_screenheight() - px(window, 80))))
-        window.minsize(px(window, 560), px(window, 360))
+        window.geometry(window_size(window, "default"))
         window.protocol("WM_DELETE_WINDOW", self.close)
-        frame = ttk.Frame(window, padding=(24, 20), style="LD.TFrame")
+        frame = ttk.Frame(window, padding=GRID["page"], style="LD.TFrame")
         frame.pack(fill="both", expand=True)
         frame.columnconfigure(0, weight=1)
         frame.rowconfigure(1, weight=1)
         frame.rowconfigure(2, weight=1)
         header = ttk.Frame(frame, style="LD.TFrame")
-        header.grid(row=0, column=0, sticky="ew", pady=(0, 16))
+        header.grid(row=0, column=0, sticky="ew", pady=(0, SPACE["group"]))
         header.columnconfigure(0, weight=1)
         ttk.Label(header, text="ACT 插件更新", style="Title.LD.TLabel").grid(
             row=0, column=0, sticky="w")
         ttk.Button(header, text="许可证", command=self.show_licenses, style="Quiet.LD.TButton").grid(
-            row=0, column=1, padx=12)
+            row=0, column=1, padx=SPACE["row"])
         self.theme_switch = ThemeSwitch(header, self.theme_mode, self.change_theme, self.motion_enabled)
         self.theme_switch.grid(row=0, column=2, sticky="e")
 
-        self.drop_zone = ttk.Frame(frame, padding=(16, 12), style="Drop.LD.TFrame", cursor="hand2")
-        self.drop_zone.grid(row=1, column=0, sticky="nsew", pady=(0, 12))
+        self.drop_zone = ttk.Frame(frame, padding=GRID["card"], style="Drop.LD.TFrame", cursor="hand2")
+        self.drop_zone.grid(row=1, column=0, sticky="nsew", pady=(0, SPACE["row"]))
         # Native Segoe MDL2 glyphs for add, document and open folder.
         self.drop_icon = ttk.Label(self.drop_zone, style="Icon.Card.LD.TLabel")
         self.drop_title = ttk.Label(self.drop_zone, style="Heading.Card.LD.TLabel", width=1)
@@ -893,7 +883,7 @@ class UpdaterApp:
         self.title_font = font.Font(window, font=self.style.lookup("Heading.Card.LD.TLabel", "font"))
         self.drop_title.bind("<Configure>", self._refresh_package_title)
 
-        settings = ttk.Frame(frame, padding=(16, 12), style="Card.LD.TFrame")
+        settings = ttk.Frame(frame, padding=GRID["card"], style="Card.LD.TFrame")
         settings.grid(row=2, column=0, sticky="nsew")
         folder = ttk.Label(settings, text="\ued25", style="Icon.Card.LD.TLabel")
         self.version_title = ttk.Label(settings, textvariable=self.version_hint, style="Heading.Card.LD.TLabel", width=1)
@@ -904,18 +894,18 @@ class UpdaterApp:
         self._ansys_path_changed()
 
         actions = ttk.Frame(frame, style="LD.TFrame")
-        actions.grid(row=3, column=0, sticky="ew", pady=(16, 0))
+        actions.grid(row=3, column=0, sticky="ew", pady=(SPACE["group"], 0))
         actions.columnconfigure(0, weight=1)
-        self.progress = ttk.Progressbar(actions, mode="indeterminate", length=100,
+        self.progress = ttk.Progressbar(actions, mode="indeterminate", length=SIZE["progress"],
                                         style="LD.Horizontal.TProgressbar")
-        self.progress.grid(row=0, column=0, sticky="w", padx=(0, 16))
+        self.progress.grid(row=0, column=0, sticky="w", padx=(0, SPACE["group"]))
         self.progress.grid_remove()
-        self.check_button = ttk.Button(actions, text="仅检查", width=-10, command=lambda: self.start(dry_run=True),
+        self.check_button = ttk.Button(actions, text="仅检查", width=-SIZE["check_chars"], command=lambda: self.start(dry_run=True),
                                        style="LD.TButton")
         self.check_button.grid(row=0, column=1)
-        self.update_button = ttk.Button(actions, text="更新并设为默认", width=-13, command=self.start,
+        self.update_button = ttk.Button(actions, text="更新并设为默认", width=-SIZE["update_chars"], command=self.start,
                                         style="Primary.LD.TButton")
-        self.update_button.grid(row=0, column=2, padx=(12, 0))
+        self.update_button.grid(row=0, column=2, padx=(SPACE["row"], 0))
         self.controls.extend((self.check_button, self.update_button))
 
         self.package.trace_add("write", self._inputs_changed)
@@ -927,11 +917,21 @@ class UpdaterApp:
         window.bind("<Control-s>", self.keyboard_save_log)
         window.bind("<Control-d>", lambda event: self.show_details())
         self.append("请选择插件包和目标 Ansys 版本。旧版插件及原配置会自动备份。\n")
+        scale_widget_tree(window)
+        # Resolve actual font and layout requests before enabling input and
+        # background detection. A substituted system font may need extra room.
+        # A withdrawn root has only provisional widths. Leave its heading
+        # intact until the first real Configure event supplies the width.
+        if window.state() != "withdrawn":
+            window.update_idletasks()
+        minimum = WINDOW["minimum"]
+        window.minsize(max(px(window, minimum[0]), window.winfo_reqwidth()),
+                       max(px(window, minimum[1]), window.winfo_reqheight()))
+        window.bind("<Map>", self.refresh_file_drop, add="+")
+        if window.winfo_ismapped():
+            window.after_idle(self.enable_file_drop)
         if defer_detection:
             self.window.after(50, self._begin_startup_detection)
-        scale_widget_tree(window)
-        window.bind("<Map>", self.refresh_file_drop, add="+")
-        window.after_idle(self.enable_file_drop)
         window.after(100, self.drain_events)
 
     def change_theme(self, animate=True):
@@ -1005,17 +1005,17 @@ class UpdaterApp:
             self.window._ld_dpi, self.window._ld_ui_scale))
 
     def path_row(self, frame, icon, title, variable, action, browse, choices=None):
-        frame.columnconfigure(1, weight=1)
+        frame.columnconfigure(GRID["flex_column"], weight=1)
         frame.rowconfigure(0, weight=1)
         frame.rowconfigure(3, weight=1)
-        icon.grid(row=1, column=0, sticky="w", padx=(0, 8), pady=(0, 8))
-        title.grid(row=1, column=1, columnspan=2, sticky="ew", pady=(0, 8))
-        options = dict(textvariable=variable, font=("Microsoft YaHei UI", 10), width=1)
+        icon.grid(row=1, column=0, sticky="w", padx=(0, SPACE["icon"]), pady=(0, SPACE["icon"]))
+        title.grid(row=1, column=1, columnspan=2, sticky="ew", pady=(0, SPACE["icon"]))
+        options = dict(textvariable=variable, font=FONT["body"], width=1)
         entry = (ttk.Entry(frame, style="LD.TEntry", **options) if choices is None else
                  ttk.Combobox(frame, values=choices, style="LD.TCombobox", **options))
         entry.grid(row=2, column=0, columnspan=2, sticky="nsew")
         button = ttk.Button(frame, text=action, command=browse, style="Field.LD.TButton")
-        button.grid(row=2, column=2, sticky="ns", padx=(12, 0))
+        button.grid(row=2, column=GRID["action_column"], sticky="ns", padx=(SPACE["row"], 0))
         self.controls.extend((entry, button))
         return entry
 
@@ -1046,7 +1046,7 @@ class UpdaterApp:
         error = self.package_hint.get()
         title = error or Path(value).name or "拖入 .wbex 插件包"
         # Elide only the heading. Keep the editable path and file extension intact.
-        width = self.drop_title.winfo_width() - px(self.window, 4)
+        width = self.drop_title.winfo_width() - px(self.window, SPACE["unit"])
         if width > 0 and self.title_font.measure(title) > width:
             low, high = 0, len(title) // 2
             while low < high:
@@ -1293,19 +1293,28 @@ class UpdaterApp:
         elif text.startswith("Could not remove the update lock"):
             self.append("提示：更新锁文件未能清理，下次更新前请联系维护人员处理。\n")
 
+    def _text_dialog(self, title):
+        dialog = tk.Toplevel(self.window)
+        dialog.title(title)
+        dialog.geometry(window_size(self.window, "dialog"))
+        dialog.minsize(*(px(self.window, n) for n in WINDOW["dialog_minimum"]))
+        dialog.configure(background=self.window._ld_palette["background"])
+        dialog.transient(self.window)
+        dialog.bind("<Escape>", lambda event: dialog.destroy())
+        # Reserve the action row first. Only the scrolling body can shrink.
+        actions = ttk.Frame(dialog, style="LD.TFrame")
+        actions.pack(side="bottom", fill="x", padx=SPACE["group"], pady=(0, SPACE["row"]))
+        container, text = text_view(dialog, FONT["log"])
+        container.pack(fill="both", expand=True, padx=SPACE["group"], pady=SPACE["group"])
+        return dialog, text, actions
+
     def show_licenses(self):
         try:
             from .wbex_updater_licenses import license_text
         except ImportError:
             from wbex_updater_licenses import license_text
         content = license_text()
-        dialog = tk.Toplevel(self.window)
-        dialog.title("许可证与第三方声明")
-        dialog.geometry("{}x{}".format(px(self.window, 850), px(self.window, 550)))
-        dialog.configure(background=self.window._ld_palette["background"])
-        dialog.transient(self.window)
-        container, text = text_view(dialog, ("Consolas", 10))
-        container.pack(fill="both", expand=True, padx=16, pady=16)
+        dialog, text, actions = self._text_dialog("许可证与第三方声明")
         text.insert("1.0", content)
         text.configure(state="disabled")
 
@@ -1319,11 +1328,8 @@ class UpdaterApp:
                 except OSError as error:
                     messagebox.showerror("保存失败", str(error), parent=dialog)
 
-        actions = ttk.Frame(dialog, style="LD.TFrame")
-        actions.pack(fill="x", padx=16, pady=(0, 12))
         ttk.Button(actions, text="保存…", command=save, style="LD.TButton").pack(side="left")
         ttk.Button(actions, text="关闭", command=dialog.destroy, style="LD.TButton").pack(side="right")
-        dialog.bind("<Escape>", lambda event: dialog.destroy())
         scale_widget_tree(dialog)
 
     def show_details(self):
@@ -1332,18 +1338,9 @@ class UpdaterApp:
             self.details_window.deiconify()
             self.details_window.lift()
             return
-        dialog = tk.Toplevel(self.window)
+        dialog, text, actions = self._text_dialog("技术详情")
         self.details_window = dialog
-        dialog.title("技术详情")
-        dialog.geometry("{}x{}".format(px(self.window, 850), px(self.window, 550)))
-        dialog.configure(background=self.window._ld_palette["background"])
-        container, text = text_view(dialog, ("Consolas", 10))
         self.details_text = text
-        container.pack(fill="both", expand=True, padx=16, pady=16)
-        dialog.transient(self.window)
-        dialog.bind("<Escape>", lambda event: dialog.destroy())
-        actions = ttk.Frame(dialog, style="LD.TFrame")
-        actions.pack(fill="x", padx=16, pady=(0, 12))
         ttk.Button(actions, text="保存日志…", command=lambda: self.save_log(dialog), style="LD.TButton").pack(side="left")
         ttk.Button(actions, text="关闭", command=dialog.destroy, style="LD.TButton").pack(side="right")
         self._details_count = -1

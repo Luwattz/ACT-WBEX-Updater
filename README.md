@@ -62,6 +62,13 @@ python tools/build_wbex_updater.py --mode onefile
 
 EXE 的文件版本、产品版本为 **1.2.3**，开发公司及版权信息均为 **Intelligent Efficiency Team**。版本集中定义在 `tools/wbex_updater_version.py`。
 
+## 界面设计与验收
+
+修改窗口前先读 [DESIGN.md](DESIGN.md) 和 [桌面 UI Skill](.agents/skills/wbex-desktop-ui/SKILL.md)。
+字体、间距、控件尺寸和两套主题集中在 [wbex_design.py](tools/wbex_design.py)。
+运行 `python -m tools.review_ui` 在 Windows 上截图并检查布局，再逐张查看、修复和复测。
+开发机截图需要 Pillow 和 pywin32，它们不进入更新器运行时。官网有独立的三端验收流程。
+
 ## 许可证
 
 本项目采用 [MIT License](LICENSE) 许可证。

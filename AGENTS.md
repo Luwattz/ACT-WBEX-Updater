@@ -10,3 +10,12 @@
 - After runtime changes run `python -m unittest discover -s tests -p 'test_*.py'`.
 - Build both layouts, verify EXE metadata and run each EXE's `--self-check` before release.
 - Keep generated executables, credentials, personal paths and plugin packages out of Git.
+
+## UI changes
+
+Before developing or changing any window or page, read DESIGN.md and follow
+[the desktop UI skill](.agents/skills/wbex-desktop-ui/SKILL.md) for Tk changes.
+Render the actual UI, inspect screenshots, fix defects and repeat the checks.
+For the companion website (a separate checkout, sometimes at build/website),
+read its own AGENTS.md, DESIGN.md and website UI skill before editing. Review
+desktop, tablet and mobile browser renders. Run both workflows for shared changes.

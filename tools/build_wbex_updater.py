@@ -46,6 +46,7 @@ DPI_MANIFEST = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 RUNTIME_SOURCES = (
     "wbex_updater_app.py",
     "wbex_updater_gui.py",
+    "wbex_design.py",
     "wbex_updater_drop.py",
     "wbex_updater_icon.py",
     "update_wbex.py",

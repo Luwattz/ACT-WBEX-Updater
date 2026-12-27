@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.2.4 — 2026-12-27
+
+- Size the main window to fit the actual Windows font and display scale.
+- Keep the save and close actions visible when the technical details or
+  license window is small. Long text scrolls independently.
+- Improve the contrast of control borders, keyboard focus and selected text
+  in both light and dark themes.
+
 ## v1.2.3 — 2026-12-14
 
 - Combine file selection and drag-and-drop in a compact window. Show the

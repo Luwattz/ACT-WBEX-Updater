@@ -310,6 +310,49 @@ class WbexUpdaterTests(unittest.TestCase):
                          set(self.preference_values()["ACT_DefaultExtensions"].split("|")))
         self.assertEqual([], report["replaced"])
 
+    def test_renamed_packages_replace_only_the_same_guid_and_use_new_metadata(self):
+        full, full_files = self.old_installation("LumiDyna", name="LumiDyna",
+                                                 guid=FULL_GUID, shortid="LumiDynaFull", major=1, minor=75)
+        lite, lite_files = self.old_installation("LumiDynaLite", name="LumiDynaLite",
+                                                 guid=LITE_GUID, shortid="LumiDyna", major=1, minor=16)
+        full_entry = default_entry("LumiDyna", FULL_GUID, "LumiDynaFull", 1, 75)
+        self.write_preferences([full_entry, default_entry("LumiDynaLite", LITE_GUID, "LumiDyna", 1, 16)])
+        original_full = full.read_bytes(), self.snapshot(full_files)
+
+        # The target filename already belongs to a different GUID.
+        main = self.package(self.sources / "LumiDyna.wbex", name="LumiDyna",
+                            guid=LITE_GUID, shortid="LumiDynaFull", minor=0)
+        first = self.run_update(main)
+        self.assertCountEqual(first["replaced"], [str(lite), str(lite_files)])
+        self.assertEqual(original_full, (full.read_bytes(), self.snapshot(full_files)))
+        installed_main = Path(first["installed_file"])
+        self.assertNotEqual(full, installed_main)
+        self.assertEqual(main.read_bytes(), installed_main.read_bytes())
+        main_entry = default_entry("LumiDyna", LITE_GUID, "LumiDynaFull", 2, 0)
+        self.assertCountEqual(self.preference_values()["ACT_DefaultExtensions"].split("|"),
+                              [full_entry, main_entry])
+
+        beta = self.package(self.sources / "LumiDynaBeta.wbex", name="LumiDynaBeta",
+                            guid=FULL_GUID, shortid="LumiDynaBeta", minor=0)
+        second = self.run_update(beta)
+        self.assertCountEqual(second["replaced"], [str(full), str(full_files)])
+        self.assertEqual(main.read_bytes(), installed_main.read_bytes())
+        self.assertEqual(beta.read_bytes(), Path(second["installed_file"]).read_bytes())
+        beta_entry = default_entry("LumiDynaBeta", FULL_GUID, "LumiDynaBeta", 2, 0)
+        self.assertCountEqual(self.preference_values()["ACT_DefaultExtensions"].split("|"),
+                              [main_entry, beta_entry])
+
+    def test_guid_accepts_arbitrary_valid_names_but_still_validates_fields(self):
+        for guid in (FULL_GUID, LITE_GUID, DEMO_GUID):
+            with self.subTest(guid=guid):
+                package = self.package(name="Renamed", guid=guid, shortid="NewId")
+                self.assertEqual(default_entry("Renamed", guid, "NewId"),
+                                 updater.inspect_package(package).default_entry)
+        for invalid in ({"guid": "bad-guid"}, {"name": "Bad;Name"}, {"shortid": "Bad|Id"},
+                        {"shortid": ""}, {"major": "invalid"}):
+            with self.subTest(invalid=invalid), self.assertRaises(updater.UpdateError):
+                updater.inspect_package(self.package(**invalid))
+
     def test_generic_extension_name_change_still_matches_same_guid(self):
         old, old_resources = self.old_installation("former-package", name="FormerName")
         self.write_preferences([default_entry("FormerName")])

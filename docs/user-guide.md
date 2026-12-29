@@ -1,4 +1,4 @@
-# ACT WBEX Updater v1.2.4
+# ACT WBEX Updater v1.2.5
 
 Intelligent Efficiency Team · Copyright (c) 2026 Intelligent Efficiency Team
 
@@ -59,10 +59,10 @@ Windows 11 原生标题栏背景和文字使用与主界面相同的逐帧配色
 
 ## 执行内容
 
-1. 读取 WBEX 的 GUID、名称、版本和资源，检查资源 CRC 与路径；不运行插件脚本。
-2. 按 GUID 找到当前用户的旧 WBEX，而不是只比较文件名。Full 和 Lite 的 GUID 不同，分别更新；它们的名称和 shortid 仍需符合各自身份。
+1. 读取并校验 WBEX 的 GUID、名称、shortid 和版本，检查资源 CRC 与路径。检查时不运行插件脚本。
+2. 按 GUID 查找当前用户已安装的旧 WBEX。即使文件名、扩展名称或 shortid 改变，相同 GUID 的包也会被替换。可在命令行 `--dry-run` 生成的 JSON 报告中查看 `result.replaced`，核对将被替换的路径。
 3. 将同 GUID 的旧包及配套资源目录移至备份，复制新 WBEX，提取新资源。不同 GUID 的文件名冲突按 ACT 原生方式追加数字，不覆盖其他插件。
-4. 只替换用户 `ACTPreferences.xml` 中 `ACT_DefaultExtensions` 的同 GUID 项，写入新版本。保留其他插件默认项及其余偏好设置。
+4. 只替换用户 `ACTPreferences.xml` 中 `ACT_DefaultExtensions` 的同 GUID 项，写入新包的名称、shortid 和版本。保留其他插件默认项及其余偏好设置。
 5. 核对包文件和默认加载项，记录结果。普通异常时自动恢复本次替换的旧包、资源与原配置；断电或强制结束程序后的恢复需使用保留的备份。
 
 备份位于所选用户配置目录下：

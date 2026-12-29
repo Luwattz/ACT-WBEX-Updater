@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.2.5 — 2026-12-29
+
+- Match all WBEX updates by GUID, including extensions whose name and shortid
+  have changed. Use the incoming package metadata for default loading.
+
 ## v1.2.4 — 2026-12-27
 
 - Size the main window to fit the actual Windows font and display scale.

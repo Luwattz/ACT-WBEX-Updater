@@ -47,10 +47,6 @@ class AnsysProcessesRunning(UpdateError):
 MAX_PACKAGE_BYTES = 1024 * 1024 * 1024
 MAX_RESOURCE_BYTES = 512 * 1024 * 1024
 HOST_NAMES = {"ansysfw.exe", "ansysfww.exe", "ansyswbu.exe", "spaceclaim.exe"}
-KNOWN_EDITIONS = {
-    "879a7bfe-a5ba-4c02-a8bc-870294861822": ("LumiDyna", "LumiDynaFull"),
-    "1d70522c-f618-4b9e-9819-927a5c39a7bb": ("LumiDynaLite", "LumiDyna"),
-}
 
 
 def _guid(text):
@@ -169,8 +165,6 @@ def inspect_package(path):
     major, minor = definition.get("version", "1"), definition.get("minorversion", "0")
     if not re.fullmatch(r"\d+", major) or not re.fullmatch(r"\d+", minor):
         raise UpdateError("WBEX major/minor version must be integers.")
-    if guid in KNOWN_EDITIONS and (name, shortid) != KNOWN_EDITIONS[guid]:
-        raise UpdateError("WBEX name/shortid do not match its LumiDyna edition GUID.")
     roots = {parts[0].casefold() for parts, _ in resources.values()}
     if len(roots) > 1:
         raise UpdateError("Multiple top-level resource folders are not supported by this updater.")

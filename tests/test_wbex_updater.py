@@ -364,6 +364,77 @@ class WbexUpdaterTests(unittest.TestCase):
                          self.preference_values()["ACT_DefaultExtensions"])
         self.assertEqual({str(old), str(old_resources)}, set(report["replaced"]))
 
+    @unittest.skipUnless(os.name == "nt", "Windows extended paths")
+    def test_windows_drive_and_unc_paths_round_trip_without_double_prefixes(self):
+        cases = ((r"C:\临时\run\..\v241", r"\\?\C:\临时\v241", r"C:\临时\v241"),
+                 (r"\\server\share\数据\v241", r"\\?\UNC\server\share\数据\v241",
+                  r"\\server\share\数据\v241"))
+        for raw, extended, visible in cases:
+            with self.subTest(path=raw):
+                self.assertEqual(extended, str(audit.io_path(raw)))
+                self.assertEqual(extended, str(audit.io_path(extended)))
+                self.assertEqual(visible, audit.display_path(audit.io_path(raw)))
+        self.assertEqual(str(Path.cwd() / "data"), audit.display_path(audit.io_path("sub/../data")))
+
+    @unittest.skipUnless(os.name == "nt", "Windows extended paths")
+    def test_long_windows_profile_package_and_preferences_support_replacement(self):
+        # The fixture itself must be removable even with Windows long paths disabled.
+        with tempfile.TemporaryDirectory(dir=audit.io_path(self.root)) as temp:
+            deep = Path(temp).joinpath(*(["长路径测试" * 14] * 4))
+            deep.mkdir(parents=True)
+            profile = deep / "Ansys/v241"
+            prefs = profile / "UserRegFiles_100/ACTPreferences.xml"
+            prefs.parent.mkdir(parents=True)
+            prefs.write_bytes(self.preferences.read_bytes())
+            source = deep / "更新.wbex"
+            package = self.package(source, minor=1)
+            visible = Path(audit.display_path(profile))
+            self.assertGreater(len(str(visible)), 260)
+            plan = self.run_update(audit.display_path(package), profile_dir=visible,
+                                   preferences_file=None, dry_run=True)
+            self.assertFalse((profile / "ACT").exists())
+            self.assertEqual(str(visible), plan["profile_dir"])
+            self.assertEqual(audit.display_path(prefs), plan["preferences"])
+            self.assertEqual(str(visible / "ACT/extensions/更新.wbex"), plan["installed_file"])
+            original = package.read_bytes()
+            first = self.run_update(audit.display_path(package), profile_dir=visible,
+                                    preferences_file=audit.display_path(prefs))
+            second = self.run_update(self.package(source, minor=2), profile_dir=visible,
+                                     preferences_file=None)
+            self.assertCountEqual([first["installed_file"], first["installed_folder"]], second["replaced"])
+            self.assertEqual(original, (audit.io_path(second["backup"]) / "old" / source.name).read_bytes())
+            self.assertEqual(source.read_bytes(), audit.io_path(second["installed_file"]).read_bytes())
+            self.assertNotIn("\\\\?\\", second["backup"])
+            self.assertFalse((profile / "ACT/.wbex-updater.lock").exists())
+            with self.assertRaisesRegex(updater.UpdateError, "inside the selected Ansys profile"):
+                self.run_update(source, profile_dir=visible,
+                                preferences_file=visible / "../ACTPreferences.xml")
+
+    @unittest.skipUnless(os.name == "nt", "Windows extended paths")
+    def test_deep_resources_are_staged_and_rolled_back_with_a_short_profile(self):
+        with tempfile.TemporaryDirectory(dir=audit.io_path(self.root)) as temp:
+            profile = Path(temp) / "v241"
+            prefs = profile / "UserRegFiles_100/ACTPreferences.xml"
+            prefs.parent.mkdir(parents=True)
+            prefs.write_bytes(self.preferences.read_bytes())
+            options = dict(profile_dir=audit.display_path(profile), preferences_file=None)
+            member = "Demo/" + ("nested-dir/" * 22) + "示例.png"
+            package = self.package(minor=1, assets={member: b"old"})
+            first = self.run_update(package, **options)
+            asset = audit.io_path(first["installed_folder"]) / member[5:]
+            self.assertLess(len(first["installed_file"]), 260)
+            self.assertGreater(len(audit.display_path(asset)), 260)
+            self.assertEqual(b"old", asset.read_bytes())
+            before = self.snapshot(profile / "ACT/extensions")
+            original = prefs.read_bytes()
+            new = self.package(minor=2, assets={member: b"new"})
+            with patch.object(Path, "write_text", side_effect=OSError("injected report failure")):
+                with self.assertRaisesRegex(updater.UpdateError, "previous installation restored"):
+                    self.run_update(new, **options)
+            self.assertEqual(before, self.snapshot(profile / "ACT/extensions"))
+            self.assertEqual(original, prefs.read_bytes())
+            self.assertFalse((profile / "ACT/.wbex-updater.lock").exists())
+
     def test_dry_run_leaves_installed_files_and_preferences_byte_identical(self):
         self.old_installation()
         new = self.package()
@@ -483,7 +554,7 @@ class WbexUpdaterTests(unittest.TestCase):
         failed = []
 
         def fail_preferences_once(source, destination, *args, **kwargs):
-            if Path(destination).resolve() == self.preferences.resolve() and not failed:
+            if not failed and Path(destination).is_file() and Path(destination).samefile(self.preferences):
                 failed.append(True)
                 raise OSError("injected preferences commit failure")
             return original_replace(source, destination, *args, **kwargs)

@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.6 — 2026-12-29
+
+- Support long Windows paths when reading WBEX files, staging resources,
+  updating preferences, backing up installations and rolling back changes.
+  Reports continue to show ordinary drive and network paths.
+
 ## v1.2.5 — 2026-12-29
 
 - Match all WBEX updates by GUID, including extensions whose name and shortid

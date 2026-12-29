@@ -1,4 +1,4 @@
-# ACT WBEX Updater v1.2.5
+# ACT WBEX Updater v1.2.6
 
 Intelligent Efficiency Team · Copyright (c) 2026 Intelligent Efficiency Team
 
@@ -64,6 +64,8 @@ Windows 11 原生标题栏背景和文字使用与主界面相同的逐帧配色
 3. 将同 GUID 的旧包及配套资源目录移至备份，复制新 WBEX，提取新资源。不同 GUID 的文件名冲突按 ACT 原生方式追加数字，不覆盖其他插件。
 4. 只替换用户 `ACTPreferences.xml` 中 `ACT_DefaultExtensions` 的同 GUID 项，写入新包的名称、shortid 和版本。保留其他插件默认项及其余偏好设置。
 5. 核对包文件和默认加载项，记录结果。普通异常时自动恢复本次替换的旧包、资源与原配置；断电或强制结束程序后的恢复需使用保留的备份。
+
+Windows 上可直接使用普通路径。即使插件资源的暂存路径超过 260 个字符，更新器也会按原目录结构写入文件，无需手动添加路径前缀或修改系统设置。单个文件名和目录名仍须符合目标文件系统的限制。更新器完成安装后，Workbench 和插件自身对长路径的支持取决于各自的运行环境。
 
 备份位于所选用户配置目录下：
 

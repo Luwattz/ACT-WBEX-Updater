@@ -9,13 +9,14 @@ sys._wbex_updater_entry_time = time.perf_counter()
 
 import argparse
 import json
-from pathlib import Path
 
 try:
     from .update_wbex import update
+    from .wbex_updater_runtime import io_path
     from .wbex_updater_version import VERSION, PRODUCT_NAME, COMPANY, COPYRIGHT
 except ImportError:
     from update_wbex import update
+    from wbex_updater_runtime import io_path
     from wbex_updater_version import VERSION, PRODUCT_NAME, COMPANY, COPYRIGHT
 
 
@@ -74,7 +75,7 @@ def main(argv=None):
             notices = license_text()
             result["third_party_notices_present"] = all(
                 name in notices for name in ("OpenSSL", "Python Software Foundation", "Bootloader Exception"))
-            Path(options.self_check).resolve().write_text(
+            io_path(options.self_check).resolve().write_text(
                 json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
         finally:
             window.destroy()
@@ -90,7 +91,7 @@ def main(argv=None):
         return 0
     if not options.package or not options.report:
         parser.error("--headless requires a WBEX package and --report <result.json>.")
-    report_path = Path(options.report).resolve()
+    report_path = io_path(options.report).resolve()
     messages = []
     try:
         result = update(options.package, ansys_root=options.ansys_root,

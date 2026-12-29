@@ -23,8 +23,34 @@ LOCAL_SIGNATURE = b"PK\x03\x04"
 DEFAULT_ANSYS_VERSION = "v241"
 
 
+def io_path(path):
+    """Use absolute extended Windows paths even when only a child exceeds MAX_PATH."""
+    if os.name != "nt":
+        return Path(path).absolute()
+    # Normalize relative components and slashes before entering the verbatim namespace.
+    name = os.path.abspath(path)
+    if name.startswith(("\\\\?\\", "\\\\.\\")):
+        return Path(name)
+    if name.startswith("\\\\"):
+        return Path("\\\\?\\UNC\\" + name[2:])
+    if re.match(r"^[a-zA-Z]:\\", name):
+        return Path("\\\\?\\" + name)
+    return Path(name)
+
+
+def display_path(path):
+    """Return a normal drive or UNC path for reports and caller-facing paths."""
+    name = os.fspath(path)
+    if os.name == "nt" and name.startswith("\\\\?\\"):
+        if name[4:8].upper() == "UNC\\":
+            return "\\\\" + name[8:]
+        if re.match(r"^[a-zA-Z]:\\", name[4:]):
+            return name[4:]
+    return name
+
+
 def _installed(root):
-    folder = Path(root) / "Framework" / "bin" / "Win64"
+    folder = io_path(root) / "Framework" / "bin" / "Win64"
     return (folder / "RunWB2.bat").is_file() and (folder / "AnsysFW.exe").is_file()
 
 
@@ -38,7 +64,7 @@ def discover_ansys_roots(environ=None):
     candidates = {}
 
     def add(path, fallback_version=0):
-        path = Path(path).resolve()
+        path = Path(display_path(io_path(path).resolve()))
         if not _installed(path):
             return
         match = re.fullmatch(r"v(\d+)", path.name, re.IGNORECASE)
@@ -56,7 +82,7 @@ def discover_ansys_roots(environ=None):
         value = folders.get(key.casefold())
         if not value:
             continue
-        folder = Path(value) / "ANSYS Inc"
+        folder = io_path(value) / "ANSYS Inc"
         if folder.is_dir():
             for path in folder.glob("v*"):
                 if re.fullmatch(r"v\d+", path.name, re.IGNORECASE):
@@ -80,7 +106,7 @@ def select_default_ansys_root(roots):
 def discover_ansys_root(explicit=None, environ=None):
     """Locate a valid Workbench installation without starting any Ansys host."""
     if explicit is not None:
-        root = Path(explicit).resolve()
+        root = Path(display_path(io_path(explicit).resolve()))
         if not _installed(root):
             raise BuildError("Ansys installation must contain Framework/bin/Win64/RunWB2.bat and AnsysFW.exe: " + str(root))
         return root

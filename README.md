@@ -2,7 +2,7 @@
 
 <img src="tools/assets/wbex-updater/updater.png" width="96" alt="ACT WBEX Updater icon">
 
-**v1.2.5 · Intelligent Efficiency Team**
+**v1.2.6 · Intelligent Efficiency Team**
 
 独立的 Windows ACT `.wbex` 插件更新器。无需启动 Workbench，即可备份并替换当前用户已安装的同 GUID 插件，并设置 **Load as default**。用户不需要安装 Python，也不需要插件源码。
 
@@ -60,7 +60,7 @@ python tools/build_wbex_updater.py --mode onefile
 
 也可双击 `Build.cmd`，默认构建文件夹版。构建器只暂存白名单中的运行脚本和 ICO，无需 WBEX 编译器或插件源码。更新器按 GUID 匹配已安装的插件，从新包读取名称、shortid 和版本。
 
-EXE 的文件版本、产品版本为 **1.2.5**，开发公司及版权信息均为 **Intelligent Efficiency Team**。版本集中定义在 `tools/wbex_updater_version.py`。
+EXE 的文件版本、产品版本为 **1.2.6**，开发公司及版权信息均为 **Intelligent Efficiency Team**。版本集中定义在 `tools/wbex_updater_version.py`。
 
 ## 界面设计与验收
 

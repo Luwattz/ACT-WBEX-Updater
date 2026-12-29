@@ -28,10 +28,10 @@ import zipfile
 
 try:
     from .wbex_updater_runtime import (BuildError, HDF5_SIGNATURE,
-                                       discover_ansys_root, embedded_archives)
+                                       discover_ansys_root, display_path, embedded_archives, io_path)
 except ImportError:
     from wbex_updater_runtime import (BuildError, HDF5_SIGNATURE,
-                                      discover_ansys_root, embedded_archives)
+                                      discover_ansys_root, display_path, embedded_archives, io_path)
 
 
 class UpdateError(RuntimeError):
@@ -96,9 +96,9 @@ class Package:
 
 
 def inspect_package(path):
-    path = Path(path).resolve()
+    path = io_path(path).resolve()
     if path.suffix.lower() != ".wbex" or not path.is_file():
-        raise UpdateError("Select an existing .wbex package: " + str(path))
+        raise UpdateError("Select an existing .wbex package: " + display_path(path))
     _segment(path.stem)
     if path.stat().st_size > MAX_PACKAGE_BYTES:
         raise UpdateError("WBEX exceeds the supported 1 GiB package limit.")
@@ -173,7 +173,7 @@ def inspect_package(path):
     if any(any("/".join(PurePosixPath(relative).parts[:i]).casefold() in folded
                for i in range(1, len(PurePosixPath(relative).parts))) for relative in files):
         raise UpdateError("WBEX contains conflicting file/directory paths.")
-    return Package(path, name, guid, shortid, major, minor, files, payload)
+    return Package(Path(display_path(path)), name, guid, shortid, major, minor, files, payload)
 
 
 def _ansys_process_entries():
@@ -280,7 +280,7 @@ def _read_xml(path):
     try:
         return ET.fromstring(path.read_bytes())
     except (OSError, ET.ParseError) as error:
-        raise UpdateError("Cannot read ACT preferences: " + str(path)) from error
+        raise UpdateError("Cannot read ACT preferences: " + display_path(path)) from error
 
 
 def _pref(root, name):
@@ -295,7 +295,7 @@ def _value(root, name, default=""):
 
 def _preferences_path(profile, explicit):
     if explicit is not None:
-        original = Path(explicit).absolute()
+        original = io_path(explicit)
         path = original.resolve()
         if not path.is_relative_to(profile) or path.name.lower() != "actpreferences.xml":
             raise UpdateError("Preferences file must be ACTPreferences.xml inside the selected Ansys profile.")
@@ -358,12 +358,12 @@ def _assert_plain(path):
     if path.exists() or path.is_symlink():
         info = path.lstat()
         if path.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400:
-            raise UpdateError("Refusing to replace a linked/reparse path: " + str(path))
+            raise UpdateError("Refusing to replace a linked/reparse path: " + display_path(path))
 
 
 def _check_source_conflicts(root, package):
     for folder in filter(None, _value(root, "ACT_AdditionalExtensionsFolders").split(";")):
-        directory = Path(os.path.expandvars(folder))
+        directory = io_path(os.path.expandvars(folder))
         if not directory.is_dir():
             continue
         for xml in directory.glob("*.xml"):
@@ -375,7 +375,7 @@ def _check_source_conflicts(root, package):
                 continue
             if same_guid:
                 raise UpdateError("A scripted XML extension with the same GUID is in Additional Extension "
-                                  "Folders: " + str(xml) + ". Remove that development search path before installing WBEX.")
+                                  "Folders: " + display_path(xml) + ". Remove that development search path before installing WBEX.")
 
 
 def update(package_path, ansys_root=None, profile_dir=None, preferences_file=None,
@@ -391,11 +391,13 @@ def update(package_path, ansys_root=None, profile_dir=None, preferences_file=Non
     appdata = os.environ.get("APPDATA")
     if profile_dir is None and not appdata:
         raise UpdateError("APPDATA is missing; cannot locate the current Windows user's Ansys profile.")
-    profile = Path(profile_dir or Path(appdata) / "Ansys" / ansys_version).resolve()
+    # All descendants, including staging, rollback and backup files, inherit
+    # the same filesystem namespace for both I/O and containment checks.
+    profile = io_path(profile_dir or Path(appdata) / "Ansys" / ansys_version).resolve()
     preferences = _preferences_path(profile, preferences_file)
     original_preferences = preferences.read_bytes() if preferences.is_file() else None
     root = _read_xml(preferences) if original_preferences is not None else _new_preferences()
-    machine_path = ansys / "commonfiles/registry/winx64/ACTPreferences.xml"
+    machine_path = io_path(ansys) / "commonfiles/registry/winx64/ACTPreferences.xml"
     machine = _read_xml(machine_path) if machine_path.is_file() else _new_preferences()
     _check_source_conflicts(root, package)
     _check_source_conflicts(machine, package)
@@ -410,7 +412,7 @@ def update(package_path, ansys_root=None, profile_dir=None, preferences_file=Non
         try:
             installed = inspect_package(path)
         except UpdateError as error:
-            raise UpdateError("Cannot identify an installed WBEX safely; no changes were made: " + str(path)) from error
+            raise UpdateError("Cannot identify an installed WBEX safely; no changes were made: " + display_path(path)) from error
         if installed.guid == package.guid:
             folder = path.with_suffix("")
             _assert_plain(folder)
@@ -428,13 +430,13 @@ def update(package_path, ansys_root=None, profile_dir=None, preferences_file=Non
         index += 1
         stem = package.path.stem + str(index)
     report = {"package": package.metadata(), "ansys_root": str(ansys), "ansys_version": ansys_version,
-              "profile_dir": str(profile),
-              "preferences": str(preferences), "installed_file": str(installed_file),
-              "installed_folder": str(installed_folder), "replaced": [str(path) for path in old_files],
+              "profile_dir": display_path(profile),
+              "preferences": display_path(preferences), "installed_file": display_path(installed_file),
+              "installed_folder": display_path(installed_folder), "replaced": [display_path(path) for path in old_files],
               "load_as_default": True, "dry_run": bool(dry_run), "backup": None}
     notify("Package: {name} {version} / {guid}".format(**report["package"]))
     notify("Target Ansys: " + ansys_version + " / " + str(ansys))
-    notify("Ansys profile: " + str(profile))
+    notify("Ansys profile: " + display_path(profile))
     notify("Replace {} old package/resource paths; install {} resources; Load as default = true.".format(
         len(old_files), len(package.files)))
     if dry_run:
@@ -450,7 +452,7 @@ def update(package_path, ansys_root=None, profile_dir=None, preferences_file=Non
     try:
         descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     except FileExistsError as error:
-        raise UpdateError("Another update is active (or left a lock after interruption): " + str(lock)) from error
+        raise UpdateError("Another update is active (or left a lock after interruption): " + display_path(lock)) from error
     os.close(descriptor)
     run = act / "extension_update_backups" / (datetime.now().strftime("%Y%m%d-%H%M%S-%f") + "-" + package.guid)
     staged, moved, created = run / "staged", [], []
@@ -487,7 +489,7 @@ def update(package_path, ansys_root=None, profile_dir=None, preferences_file=Non
             moved.append((path, backup))
         for source, target in ((stage_file, installed_file), (stage_folder, installed_folder)):
             if target.exists() or target.is_symlink():
-                raise UpdateError("Installation target appeared during update: " + str(target))
+                raise UpdateError("Installation target appeared during update: " + display_path(target))
             os.replace(source, target)
             created.append(target)
         temporary_preferences = preferences.with_name("ACTPreferences.updater-" + uuid.uuid4().hex + ".tmp")
@@ -501,10 +503,10 @@ def update(package_path, ansys_root=None, profile_dir=None, preferences_file=Non
             raise UpdateError("Installed WBEX failed verification.")
         if _value(_read_xml(preferences), "ACT_DefaultExtensions").split("|").count(package.default_entry) != 1:
             raise UpdateError("Load as default verification failed.")
-        report["backup"] = str(run)
+        report["backup"] = display_path(run)
         report["status"] = "complete"
         (run / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-        notify("Update complete. Previous installation/preferences backed up at: " + str(run))
+        notify("Update complete. Previous installation/preferences backed up at: " + display_path(run))
         return report
     except Exception as error:
         failures = []
@@ -538,12 +540,12 @@ def update(package_path, ansys_root=None, profile_dir=None, preferences_file=Non
                 recovery.unlink(missing_ok=True)
         message = str(error) + "\nUpdate failed; " + (
             "rollback needs attention: " + "; ".join(failures) if failures else "previous installation restored.")
-        raise UpdateError(message + "\nRecovery files: " + str(run)) from error
+        raise UpdateError(message + "\nRecovery files: " + display_path(run)) from error
     finally:
         try:
             lock.unlink(missing_ok=True)
         except OSError:
-            notify("Could not remove the update lock; remove it before the next update: " + str(lock))
+            notify("Could not remove the update lock; remove it before the next update: " + display_path(lock))
 
 
 def main(argv=None):
